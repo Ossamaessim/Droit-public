@@ -17,3 +17,12 @@
 .subject-card .subject-title{grid-column:2;grid-row:1;font-size:1rem;justify-self:start;}
 .subject-card .subject-count{grid-column:3;grid-row:1;white-space:nowrap;}
 @media(max-width:520px){.subjects-dialog{width:calc(100% - 20px);padding:18px}.subject-card{grid-template-columns:34px 1fr auto;padding:10px 12px}}
+
+/* Legal texts library */
+.legal-dialog{width:min(900px,calc(100% - 24px));}
+.legal-document{border:1px solid var(--line);border-radius:14px;padding:16px;margin:18px 0;background:#fbfdfb}
+.legal-document h3{margin:0 0 5px;color:var(--green)}
+.legal-document p{margin:0 0 10px;color:var(--muted);font-size:.88rem}
+.legal-actions{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0 14px}
+.legal-actions a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.legal-document iframe{width:100%;height: min(68vh,650px);border:1px solid var(--line);border-radius:10px;background:#fff}
