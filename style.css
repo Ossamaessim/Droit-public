@@ -26,3 +26,11 @@
 .legal-actions{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0 14px}
 .legal-actions a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .legal-document iframe{width:100%;height: min(68vh,650px);border:1px solid var(--line);border-radius:10px;background:#fff}
+
+/* Desktop layout fix: the materials section is the only child of .layout.
+   Give it the full available width instead of placing it in the 260px sidebar track. */
+.layout{grid-template-columns:minmax(0,1fr);width:100%}
+.layout>section{min-width:0;width:100%}
+.lesson-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+@media (min-width:1200px){.hero-inner,.container,.home-dashboard{max-width:1320px}.lesson-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:801px) and (max-width:1199px){.lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
