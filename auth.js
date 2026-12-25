@@ -201,7 +201,36 @@
   async function fetchProfile(uid) {
     const { data, error } = await sb.from('profiles').select('role, access').eq('id', uid).maybeSingle();
     if (error) throw error;
-    return data || { role: 'user', access: 'pending' };
+    // No row means RLS hid it or the trigger never ran. Report that instead of silently treating the account as "pending".
+    if (!data) {
+      const missing = new Error('profile-missing');
+      missing.code = 'PROFILE_MISSING';
+      throw missing;
+    }
+    return data;
+  }
+
+  // Explains which fix applies, so the cause is visible on screen and in the console.
+  function profileErrorText(err) {
+    const base = 'تعذر التحقق من حسابك.';
+    const code = (err && err.code) || '';
+    const text = (err && err.message) || '';
+    if (code === 'PROFILE_MISSING') {
+      return base + ' لا يوجد ملف شخصي لهذا الحساب في قاعدة البيانات. نفّذ supabase-setup.sql في Supabase.';
+    }
+    if (code === '42703' || /column .* does not exist/i.test(text)) {
+      return base + ' بنية قاعدة البيانات ناقصة (عمود غير موجود). نفّذ supabase-admin.sql في Supabase.';
+    }
+    if (code === '42501' || /permission denied|row-level security/i.test(text)) {
+      return base + ' سياسات الوصول تمنع قراءة الحساب. تحقق من تنفيذ supabase-setup.sql و supabase-admin.sql.';
+    }
+    if (/jwt|invalid api key|apikey|401/i.test(text) || code === 'PGRST301') {
+      return base + ' الجلسة أو مفتاح الاتصال غير صالح. اضغط «تسجيل الخروج» ثم سجّل الدخول من جديد.';
+    }
+    if (/failed to fetch|networkerror|network request failed/i.test(text)) {
+      return base + ' تعذر الوصول إلى الخادم. تحقق من الاتصال ثم أعد تحميل الصفحة.';
+    }
+    return base + ' أعد تحميل الصفحة عند توفر الاتصال.' + (code ? ' (رمز الخطأ: ' + code + ')' : '');
   }
 
   // ---- Session handling ----------------------------------------------------
@@ -242,7 +271,8 @@
     try {
       profile = await fetchProfile(currentUser.id);
     } catch (e) {
-      showBlocked('تعذر التحقق من حسابك. أعد تحميل الصفحة عند توفر الاتصال.');
+      console.error('[Droit-public] profiles lookup failed:', e);
+      showBlocked(profileErrorText(e));
       return;
     }
 

@@ -513,13 +513,19 @@
     }
     state.me = session.user;
     const { data: profile, error } = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
-    if (error || !profile || profile.role !== 'admin') {
+    if (error) {
+      console.error('[Droit-public] admin check failed:', error);
+      gate.textContent = 'تعذر التحقق من الصلاحيات. ' + friendly(error);
+      return;
+    }
+    if (!profile || profile.role !== 'admin') {
       gate.textContent = 'هذه الصفحة مخصصة للمدير فقط.';
       return;
     }
     try {
       await loadAll();
     } catch (err) {
+      console.error('[Droit-public] admin data load failed:', err);
       gate.textContent = friendly(err);
       return;
     }
