@@ -34,3 +34,21 @@
 .lesson-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
 @media (min-width:1200px){.hero-inner,.container,.home-dashboard{max-width:1320px}.lesson-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:801px) and (max-width:1199px){.lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Accounts: sign-in gate, auth form and sync status */
+.auth-gate{display:none}
+body:not(.is-authed) .hero,body:not(.is-authed) main,body:not(.is-authed) footer,body:not(.is-authed) dialog{display:none!important}
+body:not(.is-authed) .auth-gate{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;background:linear-gradient(125deg,#102e2a,#17614f)}
+.auth-card{width:min(440px,100%);background:#fff;border-radius:18px;padding:26px;box-shadow:0 25px 70px #0003}
+.auth-card h2{margin:4px 0 6px;font-size:1.4rem;line-height:1.5}
+.auth-tabs{display:flex;gap:8px;margin:16px 0}
+.auth-tab{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
+.auth-tab.active{background:var(--green);border-color:var(--green);color:#fff}
+.auth-form label{display:block;font-weight:700;font-size:.9rem;margin-bottom:12px}
+.auth-form input{display:block;width:100%;margin-top:6px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;direction:ltr;text-align:left}
+.auth-form input:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.auth-submit{width:100%;padding:11px}
+.auth-message{min-height:1.5em;margin:12px 0 0;font-size:.9rem;color:var(--green)}
+.auth-message.is-error,.sync-status.is-error{color:#a23b25}
+.auth-card .text-button{margin-top:8px}
+.sync-status{font-size:.8rem;margin:8px 0 0}
