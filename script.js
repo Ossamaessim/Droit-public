@@ -103,7 +103,7 @@ function showQuestion(){const area=$('#quiz-area');if(quizIndex>=5){area.innerHT
 const subjectIcons={all:'📚',constitution:'🏛️',politics:'🗳️',tax:'🧾',saved:'⭐'};
 function subjectCount(key){if(key==='all')return lessons.length;if(key==='saved')return saved.size;return lessons.filter(l=>l.cat===key).length}
 function renderSubjects(){const cats=['all',...new Set(lessons.map(l=>l.cat)),'saved'];$('#subjects-grid').innerHTML=cats.map(key=>{const label=key==='all'?'كل المواد':key==='saved'?'المحفوظات':categoryLabel(key);const unit=key==='saved'?'محفوظ':'محور';return `<button class="subject-card" data-subject="${key}" type="button"><span class="subject-icon">${subjectIcons[key]||'📖'}</span><span class="subject-title">${label}</span><span class="subject-count">${subjectCount(key)} ${unit}</span></button>`}).join('');document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>selectSubject(b.dataset.subject))}
-function selectSubject(key){filter=key;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter===key));$('#subjects-dialog').close();render();document.querySelector('.layout').scrollIntoView({behavior:'smooth',block:'start'})}
+function selectSubject(key){filter=key;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter===key));$('#subjects-dialog').close();$('#materials-toolbar').classList.remove('hidden');$('#materials-layout').classList.remove('hidden');render();document.querySelector('.layout').scrollIntoView({behavior:'smooth',block:'start'})}
 $('#open-subjects').onclick=()=>{renderSubjects();$('#subjects-dialog').showModal()};
 $('#close-subjects').onclick=()=>$('#subjects-dialog').close();
 $('#start-quiz').onclick=startQuiz;render();
