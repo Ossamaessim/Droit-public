@@ -1,36 +1,19 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="تطبيق مراجعة القانون الدستوري وعلم السياسة">
-<meta name="author" content="أسامة السيمي">
-<title>مراجعة القانون الدستوري وعلم السياسة</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123b35"><meta name="description" content="تطبيق مراجعة القانون الدستوري وعلم السياسة"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="مراجعة القانون العام"><link rel="manifest" href="./manifest.json"><link rel="apple-touch-icon" href="./icon-192.png">
+  <title>مراجعة القانون الدستوري وعلم السياسة</title><link rel="stylesheet" href="style.css">
+  <script defer src="script.js"></script><script defer src="pwa-register.js"></script>
 </head>
 <body>
-<header class="hero">
-  <div class="topline"><span class="logo">⚖</span><span>مراجعة القانون العام</span><button id="themeBtn" class="ghost">◐ المظهر</button></div>
-  <div class="hero-content"><p class="eyebrow">منصة المراجعة الجامعية</p><h1>القانون الدستوري <em>وعلم السياسة</em></h1><p>راجع المفاهيم، نظّم محاورك، واختبر فهمك خطوة بخطوة.</p>
-  <div class="stats"><div><strong id="topicCount">12</strong><span>محور للمراجعة</span></div><div><strong>2</strong><span>مواد دراسية</span></div><div><strong>100%</strong><span>تعمل محلياً</span></div></div></div>
-</header>
-<main>
-  <section class="toolbar">
-    <div class="searchbox"><span>⌕</span><input id="searchInput" placeholder="ابحث عن موضوع أو مفهوم..." aria-label="بحث"></div>
-    <div class="filters"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="constitution">القانون الدستوري</button><button class="filter" data-filter="politics">علم السياسة</button></div>
-  </section>
-  <section class="intro"><div><p class="eyebrow">مكتبتك الدراسية</p><h2>اختر المحور وابدأ المراجعة</h2><p>محتوى القانون الدستوري مستخلص في عناوينه ومحاوره من الملف المرفق. أضيفت وحدات تمهيدية في علم السياسة للمراجعة.</p></div><div class="progress-card"><div class="progress-head"><span>تقدم المراجعة</span><b id="progressText">0%</b></div><div class="progress"><span id="progressBar"></span></div><small id="doneText">0 من 12 محور مكتمل</small></div></section>
-  <section id="topicGrid" class="grid"></section>
-  <section class="quiz-section" id="quiz">
-    <div class="quiz-heading"><div><p class="eyebrow">اختبر معلوماتك</p><h2>سؤال سريع</h2><p>اختبر فهمك لمفاهيم القانون الدستوري وعلم السياسة.</p></div><span class="quiz-icon">✦</span></div>
-    <div class="quiz-card"><div class="quiz-meta"><span id="questionNumber">السؤال 1</span><span id="quizScore">النقاط: 0</span></div><h3 id="questionText"></h3><div id="answers" class="answers"></div><p id="feedback" aria-live="polite"></p><button id="nextQuestion" class="primary" disabled>السؤال التالي ←</button></div>
-  </section>
-  <section class="sources"><h2>مصادر المستجدات (آخر تحديث: 25 دجنبر 2026)</h2><ul>
-    <li><a href="https://justice.gov.ma/2026/07/17/%D9%86%D8%B4%D8%B1-%D8%A7%D9%84%D9%82%D8%A7%D9%86%D9%88%D9%86-%D8%A7%D9%84%D8%AA%D9%86%D8%B8%D9%8A%D9%85%D9%8A-%D8%B1%D9%82%D9%85-35-24-%D8%A7%D9%84%D9%85%D8%AA%D8%B9%D9%84%D9%82-%D8%A8%D8%AA%D8%AD/" target="_blank" rel="noopener">وزارة العدل: نشر القانون التنظيمي 35.24</a></li>
-    <li><a href="https://barlamane.com/%D8%A7%D9%86%D8%AA%D8%AE%D8%A7%D8%A8%D8%A7%D8%AA-2026-%D8%AA%D8%B9%D9%8A%D8%AF-%D8%B1%D8%B3%D9%85-%D8%A7%D9%84%D8%AE%D8%B1%D9%8A%D8%B7%D8%A9-%D8%A7%D9%84%D8%B3%D9%8A%D8%A7%D8%B3%D9%8A%D8%A9-%D8%A8/" target="_blank" rel="noopener">برلمان.كوم: نتائج انتخابات 2026 وتعيين رئيسة الحكومة</a></li>
-    <li><a href="https://lakome2.com/politique/435063/" target="_blank" rel="noopener">لكم: تنصيب الحكومة والأغلبية الجديدة</a></li>
-  </ul></section>
+<header class="hero"><div class="hero-inner"><p class="eyebrow">مراجعة القانون العام</p><h1>القانون الدستوري <span>وعلم السياسة</span></h1><p class="subtitle">دروس منظمة · ملخصات مركزة · أسئلة للفهم والاستعداد للمباريات</p><div class="install-row"><button id="install-app" class="install-button hidden" type="button">⬇ تثبيت التطبيق على الهاتف</button><span id="install-help" class="install-help">يمكنك إضافة التطبيق إلى الشاشة الرئيسية من قائمة المتصفح.</span></div><div class="stats"><div><strong id="total-count">12</strong><small>محوراً دراسياً</small></div><div><strong id="done-count">0</strong><small>محاور تمت مراجعتها</small></div><div><strong id="progress-percent">0%</strong><small>نسبة التقدم</small></div></div></div></header>
+<main class="container">
+  <section class="toolbar"><label class="searchbox"><span>⌕</span><input id="search" type="search" placeholder="ابحث عن درس أو مفهوم أو كلمة مفتاحية..."></label><div class="filters" role="group" aria-label="تصفية الدروس"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="constitution">القانون الدستوري</button><button class="filter" data-filter="politics">علم السياسة</button><button class="filter" data-filter="saved">المحفوظات</button></div></section>
+  <section class="layout"><aside class="side"><h2>خطة المراجعة</h2><p>ابدأ بالمفاهيم الأساسية، ثم انتقل إلى التحليل والنقاش، واختبر فهمك في نهاية كل محور.</p><div class="progress-track"><span id="progress-bar"></span></div><p class="muted" id="progress-label">أنجزت 0 من 12 محوراً</p><button id="reset-progress" class="text-button">إعادة ضبط التقدم</button><hr><h3>منهجية جواب قانوني</h3><ol><li>مقدمة وسياق الموضوع.</li><li>تحديد الإشكالية المركزية.</li><li>تصميم محورين متوازنين.</li><li>تحليل القواعد والمؤسسات.</li><li>أمثلة مغربية ومقارنة عند الحاجة.</li><li>خاتمة تركيبية دون تكرار المقدمة.</li></ol><p class="note">تنبيه: هذه ملخصات تعليمية، ويجب مراجعة النصوص الرسمية وآخر التعديلات قبل الاستشهاد القانوني.</p></aside><section><div id="lesson-grid" class="lesson-grid" aria-live="polite"></div><p id="empty-state" class="empty hidden">لا توجد نتائج مطابقة. جرّب كلمة أخرى.</p></section></section>
+  <section class="quiz-panel" id="quiz-panel"><div><p class="eyebrow">اختبر فهمك</p><h2>اختبار سريع</h2><p>خمسة أسئلة قصيرة من محاور القانون الدستوري وعلم السياسة.</p></div><button id="start-quiz" class="primary">ابدأ الاختبار ←</button></section>
+  <section id="quiz-area" class="quiz-area hidden"></section>
+  <footer><p>إعداد تعليمي للمراجعة الذاتية · يمكن توسيع المحاور وإضافة مراجعك الخاصة.</p><p>يحفظ التطبيق تقدمك ومحفوظاتك على هذا المتصفح فقط عبر localStorage.</p></footer>
 </main>
-<footer><span>مراجعة القانون العام</span><span>تطوير التطبيق: أسامة السيمي</span></footer>
-<div id="modal" class="modal" aria-hidden="true"><div class="modal-panel"><button id="closeModal" class="close" aria-label="إغلاق">×</button><span id="modalTag" class="tag"></span><h2 id="modalTitle"></h2><p id="modalIntro" class="modal-intro"></p><div id="modalBody"></div><button id="markDone" class="primary">✓ اعتبر هذا المحور مكتملاً</button></div></div>
-<script src="script.js"></script>
+<dialog id="lesson-dialog"><div class="dialog-head"><span id="dialog-category" class="tag"></span><button id="close-dialog" class="close" aria-label="إغلاق">×</button></div><h2 id="dialog-title"></h2><p id="dialog-desc" class="lead"></p><div id="dialog-content" class="lesson-content"></div><div class="dialog-actions"><button id="mark-done" class="primary">تمت مراجعة هذا المحور ✓</button><button id="save-lesson" class="secondary">☆ حفظ للمراجعة</button></div></dialog>
 </body></html>
