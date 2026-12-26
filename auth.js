@@ -63,6 +63,7 @@
     [/already registered|already been registered/i, 'هذا البريد الإلكتروني مسجل بالفعل. جرّب تسجيل الدخول.'],
     [/password should be at least|weak password/i, 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.'],
     [/rate limit|too many|over_email_send_rate_limit/i, 'محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم أعد المحاولة.'],
+    [/failed to fetch|networkerror|load failed|err_name_not_resolved|err_internet_disconnected/i, 'تعذر الاتصال بالخادم. تحقق من الإنترنت أو جرّب شبكة أخرى، ثم أعد المحاولة.'],
     [/invalid email|email address .* is invalid/i, 'صيغة البريد الإلكتروني غير صحيحة.']
   ];
 
@@ -414,7 +415,13 @@
   }
 
   function startAuth() {
-  say('جارٍ التحقق من الجلسة…');
+  // No saved Supabase session in this browser: show the login form at once instead of waiting for the network.
+  const hasStoredSession = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+  if (!hasStoredSession) {
+    showSignedOut();
+  } else {
+    say('جارٍ التحقق من الجلسة…');
+  }
   sb = window.supabase.createClient(cfg.url, cfg.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
