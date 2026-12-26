@@ -139,6 +139,22 @@
     return { total, correct };
   }
 
+  // Subjects a user works on: done lessons grouped by subject, most-studied first
+  function subjectFocus(uid) {
+    const pr = state.progress[uid];
+    if (!pr) return [];
+    const bySubject = new Map();
+    const lessonById = new Map(state.lessons.map((l) => [l.id, l]));
+    pr.done.forEach((id) => {
+      const lesson = lessonById.get(id);
+      if (!lesson) return;
+      bySubject.set(lesson.subject_key, (bySubject.get(lesson.subject_key) || 0) + 1);
+    });
+    return [...bySubject.entries()]
+      .map(([key, count]) => ({ label: subjectLabel(key), count }))
+      .sort((a, b) => b.count - a.count);
+  }
+
   function renderStats() {
     const total = state.lessons.length;
     const published = state.lessons.filter((l) => l.published).length;
@@ -181,12 +197,13 @@
           <td>${p.role === 'admin' ? '<span class="badge">مدير</span>' : 'مستخدم'}</td>
           <td><div class="progress-mini"><span style="width:${total ? Math.round(done / total * 100) : 0}%"></span></div>${done} / ${total}</td>
           <td>${qs.total ? `${qs.correct} / ${qs.total}` : '—'}</td>
+          <td>${subjectFocus(p.id).map((f) => `${esc(f.label)} (${f.count})`).join('، ') || '—'}</td>
           <td>${fmtDate(pr.updated_at)}</td>
-          <td class="actions"><button class="secondary small" data-act="details" data-id="${esc(p.id)}" type="button">التفاصيل</button></td>
+          <td class="actions"><button class="secondary small" data-act="details" data-id="${esc(p.id)}" type="button">التفاصيل</button>${isMe || p.role === 'admin' ? '' : `<button class="secondary small danger" data-act="delete-user" data-id="${esc(p.id)}" type="button">حذف</button>`}</td>
         </tr>`;
       }).join('');
-    $('#table-users').innerHTML = head(['البريد الإلكتروني', 'تاريخ التسجيل', 'الحالة', 'الدور', 'الدروس المنجزة', 'نتائج الاختبارات', 'آخر تحديث', '']) +
-      `<tbody>${rows || emptyRow(8)}</tbody>`;
+    $('#table-users').innerHTML = head(['البريد الإلكتروني', 'تاريخ التسجيل', 'الحالة', 'الدور', 'الدروس المنجزة', 'نتائج الاختبارات', 'المواد المفضلة', 'آخر تحديث', '']) +
+      `<tbody>${rows || emptyRow(9)}</tbody>`;
   }
 
   function renderSubjects() {
@@ -351,13 +368,29 @@
     openForm({
       title: 'تفاصيل: ' + (p ? p.email : ''),
       readOnly: true,
-      html: `<h4>المحاور المنجزة (${pr.done.length})</h4><ul>${list(pr.done)}</ul>
+      html: `<h4>المواد التي يركز عليها</h4><ul>${subjectFocus(uid).map((f) => `<li>${esc(f.label)}: ${f.count} محور</li>`).join('') || '<li>لا شيء بعد</li>'}</ul>
+        <h4>المحاور المنجزة (${pr.done.length})</h4><ul>${list(pr.done)}</ul>
         <h4>المحاور المحفوظة (${pr.saved.length})</h4><ul>${list(pr.saved)}</ul>
         <h4>نتائج الاختبارات</h4>
         ${sessions.size ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>التاريخ</th><th>عدد الأسئلة</th><th>الصحيحة</th><th>النسبة</th></tr></thead><tbody>${sessionRows}</tbody></table></div>
           <h4>آخر الإجابات</h4><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>السؤال</th><th>النتيجة</th></tr></thead><tbody>${recent}</tbody></table></div>`
           : '<p>لا توجد نتائج اختبارات بعد.</p>'}`
     });
+  }
+
+  // Permanent deletion goes through the server (Edge Function delete-user), never from the browser.
+  async function deleteUser(uid) {
+    const p = state.profiles.find((x) => x.id === uid);
+    if (!p) return;
+    if (state.me && p.id === state.me.id) return toast('لا يمكنك حذف حسابك.', true);
+    if (p.role === 'admin') return toast('لا يمكن حذف حساب مدير من هذه اللوحة.', true);
+    const typed = prompt(`حذف نهائي للحساب ${p.email} مع تقدمه ونتائج اختباراته.\nاكتب البريد الإلكتروني للتأكيد:`);
+    if (typed === null) return;
+    if (typed.trim().toLowerCase() !== (p.email || '').toLowerCase()) return toast('البريد المكتوب لا يطابق الحساب. لم يُحذف شيء.', true);
+    const { data, error } = await sb.functions.invoke('delete-user', { body: { user_id: uid } });
+    if (error || (data && data.error)) throw new Error((data && data.error) || error.message || 'تعذر الحذف');
+    await refresh();
+    toast('تم حذف الحساب نهائياً.');
   }
 
   async function setAccess(uid, access) {
@@ -722,6 +755,7 @@
     const id = btn.dataset.id;
     try {
       if (act === 'details') return showDetails(id);
+      if (act === 'delete-user') return deleteUser(id);
 
       if (act === 'new-subject') {
         return openForm({ title: 'مادة جديدة', fields: subjectFields(null), values: { published: true, sort_order: state.subjects.length + 1 }, onSave: (d) => saveSubject(d, null) });
