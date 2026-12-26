@@ -353,9 +353,22 @@
     retryBtn.classList.remove('hidden');
   }
 
+  // A reset link can arrive as a normal session before PASSWORD_RECOVERY fires, so check first.
+  const RESET_KEY = 'dp_reset_requested';
+  function isRecoveryFlow() {
+    if (/type=recovery/.test(location.hash + location.search)) return true;
+    const at = Number(localStorage.getItem(RESET_KEY) || 0);
+    return at > 0 && Date.now() - at < 60 * 60 * 1000;
+  }
+
   async function handleSession(session) {
     if (!session) {
       showSignedOut(); // reached only for INITIAL_SESSION or SIGNED_OUT
+      return;
+    }
+    if (recoveryPending || isRecoveryFlow()) {
+      recoveryPending = true;
+      showRecovery();
       return;
     }
     if (currentUser && currentUser.id === session.user.id) return; // token refresh, nothing to do
@@ -406,7 +419,71 @@
 
   // Supabase warns against awaiting Supabase calls inside this callback, so defer the work.
   // Only a definite sign-out or the first check may clear the view. Other events with no session are ignored.
+  // ---- Password reset ------------------------------------------------------
+  // Recovery is a temporary session: keep the account locked until a new password is saved.
+  let recoveryPending = false;
+  const forgotBtn = $('#auth-forgot');
+  const resetForm = $('#reset-form');
+  const resetPassword = $('#reset-password');
+  const resetSubmit = $('#reset-submit');
+
+  function showRecovery() {
+    form.classList.add('hidden');
+    document.querySelector('.auth-tabs').classList.add('hidden');
+    forgotBtn.classList.add('hidden');
+    resetForm.classList.remove('hidden');
+    $('#auth-title').textContent = 'أدخل كلمة المرور الجديدة';
+    say('');
+  }
+
+  forgotBtn.addEventListener('click', async () => {
+    const email = emailInput.value.trim();
+    if (!email) {
+      say('اكتب بريدك الإلكتروني أولاً، ثم اضغط على نسيت كلمة المرور.', true);
+      return;
+    }
+    forgotBtn.disabled = true;
+    localStorage.setItem(RESET_KEY, String(Date.now()));
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+    forgotBtn.disabled = false;
+    say(error ? arabicError(error) : 'إذا كان البريد مسجلاً، ستصلك رسالة لإعادة تعيين كلمة المرور.', !!error);
+  });
+
+  resetForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = resetPassword.value;
+    if (password.length < 8) {
+      say('كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.', true);
+      return;
+    }
+    resetSubmit.disabled = true;
+    say('جارٍ حفظ كلمة المرور الجديدة…');
+    const { error } = await sb.auth.updateUser({ password });
+    resetSubmit.disabled = false;
+    if (error) {
+      say(arabicError(error), true);
+      return;
+    }
+    recoveryPending = false;
+    localStorage.removeItem(RESET_KEY);
+    resetPassword.value = '';
+    resetForm.classList.add('hidden');
+    form.classList.remove('hidden');
+    document.querySelector('.auth-tabs').classList.remove('hidden');
+    forgotBtn.classList.remove('hidden');
+    $('#auth-title').textContent = 'سجّل الدخول للوصول إلى المحتوى';
+    say('تم تغيير كلمة المرور بنجاح.');
+    const { data: { session } } = await sb.auth.getSession();
+    await handleSession(session);
+  });
+
   sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      recoveryPending = true;
+      setTimeout(showRecovery, 0);
+      return;
+    }
+    if (recoveryPending) return;
     if (!session && event !== 'SIGNED_OUT' && event !== 'INITIAL_SESSION') return;
     setTimeout(() => handleSession(session), 0);
   });
