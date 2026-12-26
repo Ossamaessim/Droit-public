@@ -104,26 +104,3 @@ body:not(.is-authed) .auth-gate{display:flex;min-height:100vh;align-items:center
 .admin-form ul{padding-right:20px;margin:0 0 10px;max-height:40vh;overflow:auto}
 .admin-form .dialog-actions{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap}
 @media (max-width:700px){.admin-toolbar input,.admin-toolbar select{min-width:0;width:100%}.admin-top{padding:20px 14px}.admin-panel{padding:10px}}
-
-/* ---- v8 : éditeur riche, ordre, résultats ---- */
-.admin-dialog.wide{width:min(900px,calc(100% - 24px))}
-.admin-dialog.wide .admin-form .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.rte{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-.rte-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:var(--paper);border-bottom:1px solid var(--line)}
-.rte-toolbar button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:.82rem;cursor:pointer;color:var(--ink)}
-.rte-toolbar button:hover{border-color:var(--green)}
-.rte-area{min-height:260px;max-height:55vh;overflow:auto;padding:12px 14px;font-weight:400;line-height:1.8;outline:none}
-.rte-area:focus{box-shadow:inset 0 0 0 2px #15564a20}
-.rte-area table{border-collapse:collapse;margin:8px 0;width:100%}
-.rte-area th,.rte-area td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
-.rte-area th{background:var(--green2)}
-.rte-area img{max-width:100%;height:auto;border-radius:8px}
-.rte-area blockquote{margin:8px 0;padding:6px 12px;border-right:4px solid var(--gold);background:#fbf7ee}
-.rte-source{width:100%;min-height:260px;border:0;padding:12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;direction:ltr}
-.admin-table .move{white-space:nowrap;margin-inline-start:6px}
-.admin-table .move button{padding:2px 8px}
-#admin-warning{margin-top:0}
-.lesson-quiz-item{margin:10px 0;padding-top:8px;border-top:1px dashed var(--line)}
-.lesson-quiz-item .answer{display:block;width:100%;text-align:start;margin:6px 0}
-.lesson-quiz-item .answer:disabled{cursor:default}
-.lesson-files li{margin:6px 0}
