@@ -14,9 +14,6 @@
   const tabSignup = $('#tab-signup');
   const logoutBtn = $('#logout-button');
   const statusEl = $('#sync-status');
-  const authCard = $('#auth-card');
-  const adminLink = $('#admin-link');
-  const signoutBtn = $('#auth-signout');
 
   if (!window.DPApp || !window.supabase || !cfg.url || !cfg.publishableKey) {
     if (msgEl) {
@@ -160,89 +157,15 @@
     }
   }
 
-  // Signed links to PDFs in the private bucket (valid 1 hour, only for approved accounts).
-  async function getSignedUrls(paths) {
-    if (!paths.length) return {};
-    const { data, error } = await sb.storage.from('pdfs').createSignedUrls(paths, 3600);
-    if (error || !data) return {};
-    const out = {};
-    data.forEach((r) => { if (r.signedUrl) out[r.path] = r.signedUrl; });
-    return out;
-  }
-
-  window.DPSync = { schedule, getSignedUrls };
+  window.DPSync = { schedule };
 
   // ---- Session handling ----------------------------------------------------
 
-  // ---- Content (lessons, quiz, subjects, documents) from the database -----
-
-  async function loadContent() {
-    const [subjects, lessons, quiz, docs] = await Promise.all([
-      sb.from('subjects').select('key, label, icon, sort_order').order('sort_order'),
-      sb.from('lessons').select('id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, sort_order').order('sort_order'),
-      sb.from('quiz_questions').select('question, options, correct, explanation, sort_order').order('sort_order'),
-      sb.from('documents').select('storage_path, title, description, group_key, sort_order').order('sort_order')
-    ]);
-    const failed = [subjects, lessons, quiz, docs].find((r) => r.error);
-    if (failed) throw failed.error;
-
-    window.DPApp.setContent({
-      subjects: subjects.data,
-      lessons: lessons.data.map((r) => ({
-        id: r.id, cat: r.subject_key, icon: r.icon, title: r.title, desc: r.description,
-        intro: r.intro, sections: r.sections || [], problem: r.problem,
-        questions: r.questions || [], takeaway: r.takeaway
-      })),
-      quiz: quiz.data.map((r) => ({ q: r.question, a: r.options, correct: r.correct, why: r.explanation })),
-      documents: docs.data
-    });
-  }
-
-  async function fetchProfile(uid) {
-    const { data, error } = await sb.from('profiles').select('role, access').eq('id', uid).maybeSingle();
-    if (error) throw error;
-    // No row means RLS hid it or the trigger never ran. Report that instead of silently treating the account as "pending".
-    if (!data) {
-      const missing = new Error('profile-missing');
-      missing.code = 'PROFILE_MISSING';
-      throw missing;
-    }
-    return data;
-  }
-
-  // Explains which fix applies, so the cause is visible on screen and in the console.
-  function profileErrorText(err) {
-    const base = 'تعذر التحقق من حسابك.';
-    const code = (err && err.code) || '';
-    const text = (err && err.message) || '';
-    if (code === 'PROFILE_MISSING') {
-      return base + ' لا يوجد ملف شخصي لهذا الحساب في قاعدة البيانات. نفّذ supabase-setup.sql في Supabase.';
-    }
-    if (code === '42703' || /column .* does not exist/i.test(text)) {
-      return base + ' بنية قاعدة البيانات ناقصة (عمود غير موجود). نفّذ supabase-admin.sql في Supabase.';
-    }
-    if (code === '42501' || /permission denied|row-level security/i.test(text)) {
-      return base + ' سياسات الوصول تمنع قراءة الحساب. تحقق من تنفيذ supabase-setup.sql و supabase-admin.sql.';
-    }
-    if (/jwt|invalid api key|apikey|401/i.test(text) || code === 'PGRST301') {
-      return base + ' الجلسة أو مفتاح الاتصال غير صالح. اضغط «تسجيل الخروج» ثم سجّل الدخول من جديد.';
-    }
-    if (/failed to fetch|networkerror|network request failed/i.test(text)) {
-      return base + ' تعذر الوصول إلى الخادم. تحقق من الاتصال ثم أعد تحميل الصفحة.';
-    }
-    return base + ' أعد تحميل الصفحة عند توفر الاتصال.' + (code ? ' (رمز الخطأ: ' + code + ')' : '');
-  }
-
-  // ---- Session handling ----------------------------------------------------
-
-  function showBlocked(text) {
-    authCard.classList.add('is-blocked');
-    document.body.classList.remove('is-authed');
-    logoutBtn.classList.add('hidden');
-    adminLink.classList.add('hidden');
-    window.DPApp.setAuthed(false);
-    say(text, false);
-    setStatus('');
+  function showSignedIn(user) {
+    currentUser = user;
+    document.body.classList.add('is-authed');
+    logoutBtn.classList.remove('hidden');
+    logoutBtn.title = user.email || '';
   }
 
   function showSignedOut() {
@@ -250,9 +173,7 @@
     loaded = false;
     clearTimeout(saveTimer);
     document.body.classList.remove('is-authed');
-    authCard.classList.remove('is-blocked');
     logoutBtn.classList.add('hidden');
-    adminLink.classList.add('hidden');
     window.DPApp.setAuthed(false);
     passwordInput.value = '';
     setStatus('');
@@ -266,36 +187,9 @@
     }
     if (currentUser && currentUser.id === session.user.id) return; // token refresh, nothing to do
 
-    currentUser = session.user;
-    let profile;
-    try {
-      profile = await fetchProfile(currentUser.id);
-    } catch (e) {
-      console.error('[Droit-public] profiles lookup failed:', e);
-      showBlocked(profileErrorText(e));
-      return;
-    }
-
-    const isAdmin = profile.role === 'admin';
-    adminLink.classList.toggle('hidden', !isAdmin);
-    if (!isAdmin && profile.access !== 'approved') {
-      showBlocked(profile.access === 'blocked'
-        ? 'تم إيقاف وصولك إلى المحتوى. تواصل مع المدير.'
-        : 'حسابك بانتظار موافقة المدير. ستتمكن من الوصول إلى المحتوى بعد الموافقة.');
-      return;
-    }
-
-    authCard.classList.remove('is-blocked');
-    logoutBtn.classList.remove('hidden');
-    logoutBtn.title = currentUser.email || '';
-    try {
-      await loadContent();
-    } catch (e) {
-      setStatus('تعذر تحميل المحتوى. أعد تحميل الصفحة عند توفر الاتصال.', true);
-    }
+    showSignedIn(session.user);
     await loadProgress();
     window.DPApp.setAuthed(true);
-    document.body.classList.add('is-authed');
   }
 
   // Supabase warns against awaiting Supabase calls inside this callback, so defer the work.
@@ -376,11 +270,6 @@
   });
 
   logoutBtn.addEventListener('click', async () => {
-    await sb.auth.signOut();
-    showSignedOut();
-  });
-
-  signoutBtn.addEventListener('click', async () => {
     await sb.auth.signOut();
     showSignedOut();
   });
