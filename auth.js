@@ -18,18 +18,43 @@
   const adminLink = $('#admin-link');
   const signoutBtn = $('#auth-signout');
 
-  if (!window.DPApp || !window.supabase || !cfg.url || !cfg.publishableKey) {
+  let sb = null;
+
+  // Shows the exact reason on screen, so the cause can be fixed without guessing.
+  function setBootError(text) {
     if (msgEl) {
-      msgEl.textContent = 'تعذر تحميل خدمة الحسابات. تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة.';
+      msgEl.textContent = text;
       msgEl.classList.add('is-error');
     }
     if (submitBtn) submitBtn.disabled = true;
-    return;
+    console.error('[Droit-public] ' + text);
   }
 
-  const sb = window.supabase.createClient(cfg.url, cfg.publishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-  });
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('failed to load ' + src));
+      document.head.appendChild(s);
+    });
+  }
+
+  // The first CDN is in index.html. These are tried only if it did not provide window.supabase.
+  const SUPABASE_FALLBACKS = [
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+  ];
+
+  async function ensureSupabaseLib() {
+    if (window.supabase) return true;
+    for (const src of SUPABASE_FALLBACKS) {
+      try { await loadScript(src); } catch (e) { console.warn('[Droit-public]', e.message); }
+      if (window.supabase) return true;
+    }
+    return false;
+  }
 
   const ERRORS = [
     [/invalid login credentials/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
@@ -238,15 +263,42 @@
   async function fetchProfile(uid) {
     const { data, error } = await sb.from('profiles').select('role, access').eq('id', uid).maybeSingle();
     if (error) {
-      console.error('[Droit-public] profiles:', error.message);
-      if (/access/i.test(error.message || '')) throw new Error('MIGRATION');
-      throw new Error('PROFILE_READ');
+      console.error('[Droit-public] profiles:', error.code || '', error.message);
+      const err = new Error('PROFILE_READ');
+      err.code = error.code || '';
+      err.raw = error.message || '';
+      throw err;
     }
     if (!data) {
       console.error('[Droit-public] profiles: no row for this account');
-      throw new Error('NO_PROFILE');
+      const err = new Error('NO_PROFILE');
+      err.code = 'PROFILE_MISSING';
+      throw err;
     }
     return data;
+  }
+
+  // Explains which fix applies (SQL file to run), so the cause is visible on screen.
+  function profileErrorText(err) {
+    const base = 'تعذر التحقق من حسابك.';
+    const code = (err && err.code) || '';
+    const text = (err && err.raw) || (err && err.message) || '';
+    if (code === 'PROFILE_MISSING') {
+      return base + ' لا يوجد ملف شخصي لهذا الحساب في قاعدة البيانات. نفّذ supabase-setup.sql في Supabase.';
+    }
+    if (code === '42703' || /column .* does not exist/i.test(text)) {
+      return base + ' بنية قاعدة البيانات ناقصة (عمود غير موجود). نفّذ supabase-fix-access.sql ثم supabase-admin.sql في Supabase.';
+    }
+    if (code === '42501' || /permission denied|row-level security/i.test(text)) {
+      return base + ' سياسات الوصول تمنع قراءة الحساب. تحقق من تنفيذ supabase-setup.sql و supabase-admin.sql.';
+    }
+    if (/jwt|invalid api key|apikey|401/i.test(text) || code === 'PGRST301') {
+      return base + ' الجلسة أو مفتاح الاتصال غير صالح. اضغط «تسجيل الخروج» ثم سجّل الدخول من جديد.';
+    }
+    if (/failed to fetch|networkerror|network request failed/i.test(text)) {
+      return base + ' تعذر الوصول إلى الخادم. تحقق من الاتصال ثم أعد تحميل الصفحة.';
+    }
+    return base + ' أعد تحميل الصفحة عند توفر الاتصال.' + (code ? ' (رمز الخطأ: ' + code + ')' : '');
   }
 
   // ---- Session handling ----------------------------------------------------
@@ -287,12 +339,7 @@
     try {
       profile = await fetchProfile(currentUser.id);
     } catch (e) {
-      const text = e && e.message === 'MIGRATION'
-        ? 'حالة الحساب غير متاحة بعد. نفّذ ملف supabase-admin.sql في Supabase ثم أعد تحميل الصفحة.'
-        : e && e.message === 'NO_PROFILE'
-          ? 'لم نجد ملف حسابك في قاعدة البيانات. تواصل مع المدير.'
-          : 'تعذر قراءة حالة حسابك من قاعدة البيانات. تحقق من الاتصال، ثم أعد تحميل الصفحة.';
-      showBlocked(text);
+      showBlocked(profileErrorText(e));
       return;
     }
 
@@ -317,6 +364,11 @@
     window.DPApp.setAuthed(true);
     document.body.classList.add('is-authed');
   }
+
+  function startAuth() {
+  sb = window.supabase.createClient(cfg.url, cfg.publishableKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
 
   // Supabase warns against awaiting Supabase calls inside this callback, so defer the work.
   sb.auth.onAuthStateChange((_event, session) => {
@@ -404,4 +456,22 @@
     await sb.auth.signOut();
     showSignedOut();
   });
+  }
+
+  // Boot: check each piece in order and report the first one that is missing.
+  (async function boot() {
+    if (!cfg.url || !cfg.publishableKey) {
+      setBootError('إعدادات الاتصال بقاعدة البيانات غير موجودة. تحقق من ملف supabase-config.js.');
+      return;
+    }
+    if (!window.DPApp) {
+      setBootError('تعذر تشغيل الواجهة: ملف script.js المرفوع لا يعرّف DPApp. ارفع النسخة الحالية من script.js ثم أعد تحميل الصفحة (Ctrl+F5).');
+      return;
+    }
+    if (!(await ensureSupabaseLib())) {
+      setBootError('تعذر تحميل مكتبة Supabase من الإنترنت. تحقق من الاتصال أو من حجب الشبكة للمكتبة، ثم أعد تحميل الصفحة.');
+      return;
+    }
+    startAuth();
+  })();
 })();

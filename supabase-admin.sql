@@ -134,10 +134,18 @@ create policy "progress: mise à jour propre" on public.user_progress for update
   using (user_id = auth.uid() and public.can_read_content())
   with check (user_id = auth.uid() and public.can_read_content());
 
--- 8. الحساب الإداري: role = admin و access = approved (لا يغيّر كلمة المرور ولا يحذف الحساب)
-update public.profiles
-set role = 'admin', access = 'approved'
-where email = 'ossamaessimi@gmail.com';
+-- 8. فحص فقط: لا يغيّر أي حساب أو صلاحية. ينبّه إذا لم يكن حساب المدير role = admin.
+do $$
+begin
+  if not exists (select 1 from public.profiles where email = 'ossamaessimi@gmail.com' and role = 'admin') then
+    raise notice 'تنبيه: حساب المدير ossamaessimi@gmail.com ليس role = admin. لم يتم تغييره تلقائياً.';
+  end if;
+end $$;
 
--- 9. الـ bucket يبقى خاصاً دائماً (لا يغيّر الملفات المرفوعة)
-update storage.buckets set public = false where id = 'pdfs';
+-- 9. فحص فقط: bucket pdfs يجب أن يكون خاصاً. لا يتم تغييره تلقائياً.
+do $$
+begin
+  if exists (select 1 from storage.buckets where id = 'pdfs' and public) then
+    raise notice 'تنبيه: bucket pdfs عام. غيّره يدوياً إلى خاص من لوحة Storage بعد مراجعة الأمر.';
+  end if;
+end $$;
