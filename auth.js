@@ -478,7 +478,18 @@
     await handleSession(session);
   });
 
+  // Watchdog: if Supabase never answers the first session check, stop waiting
+  // forever and offer a retry instead of leaving the card on "جارٍ التحقق من الجلسة".
+  let sessionSeen = false;
+  const watchdog = setTimeout(() => {
+    if (!sessionSeen && !recoveryPending) {
+      showRetry('تعذر التحقق من الجلسة خلال المهلة، تحقق من الاتصال ثم اضغط إعادة المحاولة.');
+    }
+  }, 8000);
+
   sb.auth.onAuthStateChange((event, session) => {
+    sessionSeen = true;
+    clearTimeout(watchdog);
     if (event === 'PASSWORD_RECOVERY') {
       recoveryPending = true;
       setTimeout(showRecovery, 0);
