@@ -133,3 +133,11 @@ drop policy if exists "progress: mise à jour propre" on public.user_progress;
 create policy "progress: mise à jour propre" on public.user_progress for update to authenticated
   using (user_id = auth.uid() and public.can_read_content())
   with check (user_id = auth.uid() and public.can_read_content());
+
+-- 8. الحساب الإداري: role = admin و access = approved (لا يغيّر كلمة المرور ولا يحذف الحساب)
+update public.profiles
+set role = 'admin', access = 'approved'
+where email = 'ossamaessimi@gmail.com';
+
+-- 9. الـ bucket يبقى خاصاً دائماً (لا يغيّر الملفات المرفوعة)
+update storage.buckets set public = false where id = 'pdfs';
