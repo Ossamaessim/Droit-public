@@ -387,7 +387,7 @@
     const typed = prompt(`حذف نهائي للحساب ${p.email} مع تقدمه ونتائج اختباراته.\nاكتب البريد الإلكتروني للتأكيد:`);
     if (typed === null) return;
     if (typed.trim().toLowerCase() !== (p.email || '').toLowerCase()) return toast('البريد المكتوب لا يطابق الحساب. لم يُحذف شيء.', true);
-    const { data, error } = await sb.functions.invoke('delete-user', { body: { user_id: uid } });
+    const { data, error } = await sb.functions.invoke('Delete-user', { body: { user_id: uid } });
     if (error || (data && data.error)) throw new Error((data && data.error) || error.message || 'تعذر الحذف');
     await refresh();
     toast('تم حذف الحساب نهائياً.');
