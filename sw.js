@@ -1,5 +1,5 @@
-const CACHE_NAME = "droit-public-pwa-v17-network-first";
-const APP_SHELL = ["./", "./index.html", "./admin.html", "./style.css", "./script.js", "./auth.js", "./admin.js", "./pwa-register.js", "./supabase-config.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
+const CACHE_NAME = "droit-public-pwa-v18-network-first";
+const APP_SHELL = ["./", "./index.html", "./admin.html", "./style.css", "./script.js", "./rich.js", "./auth.js", "./admin.js", "./pwa-register.js", "./supabase-config.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
 self.addEventListener("install", (event) => { event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (event) => { event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim())); });
 // Network first: a fresh copy is used whenever the network answers; the cache is only a fallback (offline).

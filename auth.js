@@ -160,29 +160,66 @@
     }
   }
 
-  // Signed links to PDFs in the private bucket (valid 1 hour, only for approved accounts).
-  async function getSignedUrls(paths) {
+  // Signed links to files in a private bucket (valid 1 hour, only for approved accounts).
+  async function getSignedUrls(paths, bucket) {
     if (!paths.length) return {};
-    const { data, error } = await sb.storage.from('pdfs').createSignedUrls(paths, 3600);
+    const { data, error } = await sb.storage.from(bucket || 'pdfs').createSignedUrls(paths, 3600);
     if (error || !data) return {};
     const out = {};
     data.forEach((r) => { if (r.signedUrl) out[r.path] = r.signedUrl; });
     return out;
   }
 
-  window.DPSync = { schedule, getSignedUrls };
+  // Records one quiz answer. The server computes whether it is correct.
+  async function recordAnswer(quizId, chosen, sessionId) {
+    if (!currentUser || !loaded) return false;
+    const { error } = await sb.from('quiz_results').insert({
+      user_id: currentUser.id,
+      quiz_id: quizId,
+      chosen,
+      session_id: sessionId
+    });
+    if (error) console.warn('[Droit-public] quiz_results:', error.message);
+    return !error;
+  }
+
+  window.DPSync = { schedule, getSignedUrls, recordAnswer };
 
   // ---- Session handling ----------------------------------------------------
 
   // ---- Content (lessons, quiz, subjects, documents) from the database -----
 
-  async function loadContent() {
-    const [subjects, lessons, quiz, docs] = await Promise.all([
-      sb.from('subjects').select('key, label, icon, sort_order').order('sort_order'),
-      sb.from('lessons').select('id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, sort_order').order('sort_order'),
-      sb.from('quiz_questions').select('question, options, correct, explanation, sort_order').order('sort_order'),
-      sb.from('documents').select('storage_path, title, description, group_key, sort_order').order('sort_order')
+  // Columns added by supabase-migration-v8.sql. If the migration has not run yet, the site
+  // falls back to the older columns so that content still loads.
+  const COLUMNS_V8 = {
+    subjects: 'key, label, icon, sort_order',
+    lessons: 'id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, body_html, sort_order',
+    quiz: 'id, question, options, correct, explanation, lesson_id, sort_order',
+    docs: 'storage_path, title, description, group_key, lesson_id, sort_order'
+  };
+  const COLUMNS_V7 = {
+    subjects: 'key, label, icon, sort_order',
+    lessons: 'id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, sort_order',
+    quiz: 'question, options, correct, explanation, sort_order',
+    docs: 'storage_path, title, description, group_key, sort_order'
+  };
+
+  async function fetchContent(cols) {
+    return Promise.all([
+      sb.from('subjects').select(cols.subjects).order('sort_order'),
+      sb.from('lessons').select(cols.lessons).order('sort_order'),
+      sb.from('quiz_questions').select(cols.quiz).order('sort_order'),
+      sb.from('documents').select(cols.docs).order('sort_order')
     ]);
+  }
+
+
+  async function loadContent() {
+    let [subjects, lessons, quiz, docs] = await fetchContent(COLUMNS_V8);
+    if ([subjects, lessons, quiz, docs].some((r) => r.error)) {
+      console.warn('[Droit-public] content: migration v8 not applied yet, using older columns.');
+      [subjects, lessons, quiz, docs] = await fetchContent(COLUMNS_V7);
+    }
     const failed = [subjects, lessons, quiz, docs].find((r) => r.error);
     if (failed) throw failed.error;
 
@@ -191,10 +228,10 @@
       lessons: lessons.data.map((r) => ({
         id: r.id, cat: r.subject_key, icon: r.icon, title: r.title, desc: r.description,
         intro: r.intro, sections: r.sections || [], problem: r.problem,
-        questions: r.questions || [], takeaway: r.takeaway
+        questions: r.questions || [], takeaway: r.takeaway, bodyHtml: r.body_html || ''
       })),
-      quiz: quiz.data.map((r) => ({ q: r.question, a: r.options, correct: r.correct, why: r.explanation })),
-      documents: docs.data
+      quiz: quiz.data.map((r) => ({ id: r.id == null ? null : r.id, q: r.question, a: r.options, correct: r.correct, why: r.explanation, lesson: r.lesson_id || null })),
+      documents: docs.data.map((d) => ({ ...d, lesson_id: d.lesson_id || null }))
     });
   }
 
