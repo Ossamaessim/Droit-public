@@ -1,4 +1,6 @@
 let authed=false;
+let documents=[];
+const esc2=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lessons=[],quiz=[];
 const $=s=>document.querySelector(s);const grid=$('#lesson-grid');let filter='constitution',activeLesson=null,quizIndex=0,quizScore=0,quizAnswered=false,quizOrder=[];
 const getSet=k=>{try{const value=JSON.parse(localStorage.getItem(k)||'[]');return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string'):[])}catch(e){return new Set()}};const saveSet=()=>{if(window.DPSync)window.DPSync.schedule()};let completed=new Set(),saved=new Set();
@@ -12,7 +14,7 @@ function startQuiz(){if(!quiz.length)return;quizSession=window.DPRich?window.DPR
 function showQuestion(){const area=$('#quiz-area');if(quizIndex>=Math.min(20,quizOrder.length)){area.innerHTML=`<h3>انتهى الاختبار!</h3><p>نتيجتك: <strong>${quizScore} من 20</strong></p><p>${quizScore>=16?'ممتاز! راجع المحاور التي تحتاج إلى تثبيت.':quizScore>=12?'نتيجة جيدة؛ أعد قراءة الملخصات المرتبطة بالأسئلة.':'أنصحك بقراءة الدروس ثم إعادة الاختبار.'}</p><button id="retry-quiz" class="primary">إعادة الاختبار</button>`;$('#retry-quiz').onclick=startQuiz;return}const item=quiz[quizOrder[quizIndex]];area.innerHTML=`<p class="eyebrow">السؤال ${quizIndex+1} من 20</p><h3>${item.q}</h3><div>${item.a.map((a,i)=>`<button class="answer" data-answer="${i}">${['أ','ب','ج','د'][i]}. ${a}</button>`).join('')}</div><p id="quiz-feedback" class="quiz-feedback"></p><button id="next-question" class="primary hidden">${quizIndex===19?'عرض النتيجة':'السؤال التالي ←'}</button>`;document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{if(quizAnswered)return;quizAnswered=true;const correct=Number(b.dataset.answer)===item.correct;if(item.id!=null&&quizSession&&window.DPSync)window.DPSync.recordAnswer(item.id,Number(b.dataset.answer),quizSession);if(correct)quizScore++;document.querySelectorAll('[data-answer]').forEach(x=>{x.disabled=true;if(Number(x.dataset.answer)===item.correct)x.classList.add('correct')});if(!correct)b.classList.add('wrong');$('#quiz-feedback').textContent=(correct?'إجابة صحيحة. ':'ليست الإجابة الصحيحة. ')+item.why;$('#next-question').classList.remove('hidden')});$('#next-question').onclick=()=>{quizIndex++;quizAnswered=false;showQuestion()}}
 const subjectIcons={home:'⌂',constitution:'🏛️',politics:'🗳️',tax:'🧾',administrative:'🗂️',publicgovernance:'🏢',saved:'⭐',legal:'📚',developer:'👨‍💻'};
 function subjectCount(key){if(key==='saved')return saved.size;return lessons.filter(l=>l.cat===key).length}
-function renderSubjects(){const cats=['home',...[...new Set(lessons.map(l=>l.cat).filter(k=>k!=='all')),'saved','legal','developer']];$('#subjects-grid').innerHTML=cats.map(key=>{const label=key==='home'?'الصفحة الرئيسية':key==='saved'?'المحفوظات':key==='legal'?'النصوص القانونية':key==='developer'?'المطور':categoryLabel(key);const unit=key==='saved'?'محفوظ':key==='developer'||key==='home'||key==='legal'?'': 'محور';return `<button class="subject-card" data-subject="${key}" type="button"><span class="subject-icon">${subjectIcons[key]||'📖'}</span><span class="subject-title">${label}</span><span class="subject-count">${unit?subjectCount(key)+' '+unit:''}</span></button>`}).join('');document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{const key=b.dataset.subject;if(key==='home'){ $('#subjects-dialog').close();showHome()}else if(key==='developer'){$('#subjects-dialog').close();$('#developer-dialog').showModal()}else if(key==='legal'){$('#subjects-dialog').close();$('#legal-dialog').showModal()}else selectSubject(key)})}
+function renderSubjects(){const cats=['home',...[...new Set(lessons.map(l=>l.cat).filter(k=>k!=='all')),'saved','legal','developer']];$('#subjects-grid').innerHTML=cats.map(key=>{const label=key==='home'?'الصفحة الرئيسية':key==='saved'?'المحفوظات':key==='legal'?'النصوص القانونية':key==='developer'?'المطور':categoryLabel(key);const unit=key==='saved'?'محفوظ':key==='developer'||key==='home'||key==='legal'?'': 'محور';return `<button class="subject-card" data-subject="${key}" type="button"><span class="subject-icon">${subjectIcons[key]||'📖'}</span><span class="subject-title">${label}</span><span class="subject-count">${unit?subjectCount(key)+' '+unit:''}</span></button>`}).join('');document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{const key=b.dataset.subject;if(key==='home'){ $('#subjects-dialog').close();showHome()}else if(key==='developer'){$('#subjects-dialog').close();$('#developer-dialog').showModal()}else if(key==='legal'){$('#subjects-dialog').close();openLegal()}else selectSubject(key)})}
 function selectSubject(key){filter=key;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter===key));$('#subjects-dialog').close();$('#home-dashboard').classList.add('hidden');$('#quiz-panel').classList.add('hidden');$('#quiz-area').classList.add('hidden');$('#go-home').classList.remove('hidden');$('#materials-toolbar').classList.remove('hidden');$('#materials-layout').classList.remove('hidden');render();document.querySelector('.layout').scrollIntoView({behavior:'smooth',block:'start'})}
 function showHome(){ $('#materials-toolbar').classList.add('hidden');$('#materials-layout').classList.add('hidden');$('#home-dashboard').classList.remove('hidden');$('#quiz-panel').classList.remove('hidden');$('#quiz-area').classList.add('hidden');$('#go-home').classList.add('hidden');window.scrollTo({top:0,behavior:'smooth'}); }
 $('#go-home').onclick=showHome;
@@ -21,9 +23,22 @@ $('#close-subjects').onclick=()=>$('#subjects-dialog').close();
 $('#close-developer').onclick=()=>$('#developer-dialog').close();
 $('#close-legal').onclick=()=>$('#legal-dialog').close();
 $('#start-quiz').onclick=startQuiz;render();
+async function openLegal(){
+  const list=$('#legal-list');
+  const docs=documents.filter(d=>d.group_key==='legal'&&d.published!==false);
+  list.innerHTML=docs.length?'<p class="lead">جارٍ تحضير الملفات…</p>':'<p class="lead">لا توجد ملفات منشورة حالياً.</p>';
+  $('#legal-dialog').showModal();
+  let urls={};
+  try{urls=docs.length&&window.DPSync?await window.DPSync.getSignedUrls(docs.map(d=>d.storage_path),'pdfs'):{};}catch(e){urls={};}
+  list.innerHTML=docs.map(d=>{
+    const url=urls[d.storage_path];
+    if(!url)return `<section class="legal-document"><h3>${esc2(d.title)}</h3><p>تعذر تحميل هذا الملف حالياً.</p></section>`;
+    return `<section class="legal-document"><h3>${esc2(d.title)}</h3><p>${esc2(d.description)}</p><div class="legal-actions"><a class="primary" href="${esc2(url)}" target="_blank" rel="noopener">فتح</a><a class="secondary" href="${esc2(url)}" download>تحميل PDF</a></div><iframe title="${esc2(d.title)}" src="${esc2(url)}#toolbar=1&navpanes=0"></iframe></section>`;
+  }).join('');
+}
 window.DPApp={
   setAuthed(on){authed=!!on;if(authed){render();renderSubjects()}else{completed=new Set();saved=new Set();grid.innerHTML=''}},
-  setContent(c){lessons=c.lessons||[];quiz=c.quiz||[];render()},
+  setContent(c){lessons=c.lessons||[];quiz=c.quiz||[];documents=c.documents||[];render()},
   loadProgress(done,savedIds){completed=new Set(done);saved=new Set(savedIds);render()},
   getProgress(){return{done:[...completed],saved:[...saved]}}
 };
