@@ -17,6 +17,7 @@
   const authCard = $('#auth-card');
   const adminLink = $('#admin-link');
   const signoutBtn = $('#auth-signout');
+  const retryBtn = $('#auth-retry');
 
   let sb = null;
 
@@ -305,7 +306,8 @@
 
   function showBlocked(text) {
     authCard.classList.add('is-blocked');
-    document.body.classList.remove('is-authed');
+    document.body.classList.remove('is-authed', 'is-checking');
+    retryBtn.classList.add('hidden');
     logoutBtn.classList.add('hidden');
     adminLink.classList.add('hidden');
     window.DPApp.setAuthed(false);
@@ -317,8 +319,9 @@
     currentUser = null;
     loaded = false;
     clearTimeout(saveTimer);
-    document.body.classList.remove('is-authed');
+    document.body.classList.remove('is-authed', 'is-checking');
     authCard.classList.remove('is-blocked');
+    retryBtn.classList.add('hidden');
     logoutBtn.classList.add('hidden');
     adminLink.classList.add('hidden');
     window.DPApp.setAuthed(false);
@@ -327,9 +330,32 @@
     setMode('login');
   }
 
+  // A network hiccup is not a sign-out: keep what is on screen and offer a retry.
+  function isTransientError(e) {
+    const text = (e && (e.raw || e.message)) || '';
+    if (/failed to fetch|networkerror|network request failed|timeout/i.test(text)) return true;
+    return e && e.message === 'PROFILE_READ' && !e.code;
+  }
+
+  function showRetry(text) {
+    currentUser = null; // the next session event or the retry button checks again
+    if (document.body.classList.contains('is-authed')) {
+      setStatus(text + ' المحتوى المفتوح ما زال متاحاً.', true);
+      return;
+    }
+    authCard.classList.add('is-blocked');
+    document.body.classList.remove('is-checking');
+    logoutBtn.classList.add('hidden');
+    adminLink.classList.add('hidden');
+    window.DPApp.setAuthed(false);
+    say(text, true);
+    setStatus('');
+    retryBtn.classList.remove('hidden');
+  }
+
   async function handleSession(session) {
     if (!session) {
-      if (currentUser) showSignedOut();
+      showSignedOut(); // reached only for INITIAL_SESSION or SIGNED_OUT
       return;
     }
     if (currentUser && currentUser.id === session.user.id) return; // token refresh, nothing to do
@@ -339,6 +365,10 @@
     try {
       profile = await fetchProfile(currentUser.id);
     } catch (e) {
+      if (isTransientError(e)) {
+        showRetry(profileErrorText(e));
+        return;
+      }
       showBlocked(profileErrorText(e));
       return;
     }
@@ -353,6 +383,7 @@
     }
 
     authCard.classList.remove('is-blocked');
+    retryBtn.classList.add('hidden');
     logoutBtn.classList.remove('hidden');
     logoutBtn.title = currentUser.email || '';
     try {
@@ -362,17 +393,31 @@
     }
     await loadProgress();
     window.DPApp.setAuthed(true);
+    say('');
+    document.body.classList.remove('is-checking');
     document.body.classList.add('is-authed');
   }
 
   function startAuth() {
+  say('جارٍ التحقق من الجلسة…');
   sb = window.supabase.createClient(cfg.url, cfg.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
 
   // Supabase warns against awaiting Supabase calls inside this callback, so defer the work.
-  sb.auth.onAuthStateChange((_event, session) => {
+  // Only a definite sign-out or the first check may clear the view. Other events with no session are ignored.
+  sb.auth.onAuthStateChange((event, session) => {
+    if (!session && event !== 'SIGNED_OUT' && event !== 'INITIAL_SESSION') return;
     setTimeout(() => handleSession(session), 0);
+  });
+
+  retryBtn.addEventListener('click', async () => {
+    retryBtn.disabled = true;
+    say('جارٍ إعادة التحقق من حسابك…');
+    const { data: { session } } = await sb.auth.getSession();
+    retryBtn.disabled = false;
+    currentUser = null;
+    await handleSession(session);
   });
 
   // ---- UI ------------------------------------------------------------------

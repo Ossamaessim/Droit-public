@@ -8,7 +8,7 @@
   <script defer src="rich.js"></script>
 <script defer src="script.js"></script><script defer src="auth.js"></script><script defer src="pwa-register.js"></script>
 </head>
-<body>
+<body class="is-checking">
 <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
   <div class="auth-card" id="auth-card">
     <p class="eyebrow">فضاء المراجعة</p>
@@ -24,7 +24,7 @@
       <button id="auth-submit" class="primary auth-submit" type="submit">تسجيل الدخول</button>
     </form>
     <p id="auth-message" class="auth-message" role="status"></p>
-    <button id="auth-resend" class="text-button hidden" type="button">إعادة إرسال رسالة التأكيد</button><button id="auth-signout" class="text-button" type="button">تسجيل الخروج</button>
+    <button id="auth-retry" class="text-button hidden" type="button">إعادة المحاولة</button><button id="auth-resend" class="text-button hidden" type="button">إعادة إرسال رسالة التأكيد</button><button id="auth-signout" class="text-button" type="button">تسجيل الخروج</button>
   </div>
 </section>
 <header class="hero"><div class="hero-nav"><button id="open-subjects" class="subjects-button" type="button">📚 المواد الدراسية</button><button id="go-home" class="home-button hidden" type="button">⌂ الرئيسية</button><a id="admin-link" class="home-button hidden" href="admin.html">⚙️ لوحة التحكم</a><button id="logout-button" class="home-button hidden" type="button">تسجيل الخروج</button></div><div class="hero-inner"><h1>فضاؤك للمراجعة <span>والاستعداد</span></h1><p class="subtitle">دروس منظمة · ملخصات مركزة · اختبارات للاستعداد للمباريات</p><div class="install-row"><button id="install-app" class="install-button hidden" type="button">⬇ تثبيت التطبيق على الهاتف</button><span id="install-help" class="install-help">يمكنك إضافة التطبيق إلى الشاشة الرئيسية من قائمة المتصفح.</span></div><div class="stats"><div><strong id="total-count">21</strong><small>محوراً دراسياً</small></div><div><strong id="done-count">0</strong><small>محاور تمت مراجعتها</small></div><div><strong id="progress-percent">0%</strong><small>نسبة التقدم</small></div></div></div></header>

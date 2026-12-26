@@ -127,3 +127,6 @@ body:not(.is-authed) .auth-gate{display:flex;min-height:100vh;align-items:center
 .lesson-quiz-item .answer{display:block;width:100%;text-align:start;margin:6px 0}
 .lesson-quiz-item .answer:disabled{cursor:default}
 .lesson-files li{margin:6px 0}
+
+body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-resend,body.is-checking #auth-signout{display:none!important}
+.auth-card.is-blocked #auth-retry:not(.hidden){display:inline-block}
