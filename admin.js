@@ -56,6 +56,8 @@
     if (/foreign key/i.test(t)) return 'لا يمكن الحذف لأن عناصر أخرى مرتبطة به.';
     if (/subjects_semester_check/i.test(t)) return 'الفصل الدراسي غير صالح.';
     if (/check constraint|violates check/i.test(t)) return 'بعض القيم غير صالحة. تحقق من الحقول.';
+    if (/permission denied for table/i.test(t)) return 'حساب الأدمن لا يملك صلاحية على هذا الجدول. نفّذ أوامر GRANT المتفق عليها في Supabase ثم أعد المحاولة.';
+    if (/failed to fetch|networkerror|load failed|err_name_not_resolved/i.test(t)) return 'تعذر الاتصال بالخادم. تحقق من الإنترنت أو جرّب شبكة أخرى، ثم أعد المحاولة.';
     if (/row-level security/i.test(t)) return 'ليست لديك صلاحية لهذه العملية.';
     if (/does not exist/i.test(t) && /semester|body_html|lesson_id|description|quiz_results/i.test(t)) {
       return 'قاعدة البيانات لم تُحدَّث بعد. نفّذ ملف supabase-migration-v8.sql ثم أعد تحميل الصفحة.';
