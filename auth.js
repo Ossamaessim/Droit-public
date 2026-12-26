@@ -428,6 +428,7 @@
   const resetSubmit = $('#reset-submit');
 
   function showRecovery() {
+    document.body.classList.remove('is-checking');
     form.classList.add('hidden');
     document.querySelector('.auth-tabs').classList.add('hidden');
     forgotBtn.classList.add('hidden');
