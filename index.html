@@ -23,7 +23,7 @@
       <label>كلمة المرور<input id="auth-password" type="password" autocomplete="current-password" required></label>
       <button id="auth-submit" class="primary auth-submit" type="submit">تسجيل الدخول</button>
     </form>
-    <p id="auth-message" class="auth-message" role="status"></p>
+    <form id="reset-form" class="auth-form hidden" novalidate><label>كلمة مرور جديدة<input id="reset-password" type="password" autocomplete="new-password" required></label><button id="reset-submit" class="primary auth-submit" type="submit">حفظ كلمة المرور الجديدة</button></form><button id="auth-forgot" class="text-button" type="button">نسيت كلمة المرور؟</button><p id="auth-message" class="auth-message" role="status"></p>
     <button id="auth-retry" class="text-button hidden" type="button">إعادة المحاولة</button><button id="auth-resend" class="text-button hidden" type="button">إعادة إرسال رسالة التأكيد</button><button id="auth-signout" class="text-button" type="button">تسجيل الخروج</button>
   </div>
 </section>
