@@ -589,15 +589,19 @@
     say(error ? arabicError(error) : 'تم إرسال رسالة تأكيد جديدة.', !!error);
   });
 
-  logoutBtn.addEventListener('click', async () => {
-    await sb.auth.signOut();
+  // Sign out even when the server cannot be reached: fall back to clearing this browser only.
+  async function signOutEverywhere() {
+    try {
+      await sb.auth.signOut();
+    } catch (e) {
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
     showSignedOut();
-  });
+  }
 
-  signoutBtn.addEventListener('click', async () => {
-    await sb.auth.signOut();
-    showSignedOut();
-  });
+  logoutBtn.addEventListener('click', signOutEverywhere);
+
+  signoutBtn.addEventListener('click', signOutEverywhere);
   }
 
   // Boot: check each piece in order and report the first one that is missing.
