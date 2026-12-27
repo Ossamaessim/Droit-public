@@ -283,6 +283,17 @@
     return !error;
   }
 
+  async function loadAllNotes() {
+    if (!currentUser) return [];
+    const { data, error } = await sb.from('student_notes').select('lesson_id, note, updated_at')
+      .eq('user_id', currentUser.id).order('updated_at', { ascending: false });
+    if (error) {
+      console.warn('[Droit-public] load notebook:', error.code || error.message);
+      return null;
+    }
+    return data || [];
+  }
+
   async function loadStudentProfile() {
     if (!currentUser) throw new Error('لا توجد جلسة دخول صالحة.');
     const { data, error } = await sb.from('profiles')
@@ -309,7 +320,7 @@
     return true;
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
+  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
 
   // ---- Session handling ----------------------------------------------------
 

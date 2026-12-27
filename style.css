@@ -162,3 +162,10 @@ body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-r
 .student-profile-form button{justify-self:start}
 .recovery-notice{margin-top:18px;padding:14px;border-radius:12px;background:#f3f6f4;border:1px solid #dce6e1;line-height:1.8}
 .recovery-notice p{margin:5px 0 0;font-size:.92rem}
+
+.student-notebook{margin:1rem 0;padding:1rem;border:1px solid var(--line,#d9e2dc);border-radius:16px;background:var(--surface,#fff)}
+.notebook-list{list-style:none;padding:0;margin:8px 0 0;max-height:320px;overflow:auto}
+.notebook-item{display:block;width:100%;text-align:right;border:1px solid var(--line,#dce5e0);border-radius:10px;background:#fff;padding:8px 10px;margin:6px 0;font:inherit;cursor:pointer}
+.notebook-item:hover{border-color:var(--green,#15564a);background:var(--green2,#e7f3ee)}
+.notebook-item strong{display:block;font-size:.88rem}
+.notebook-item span{display:block;color:var(--muted,#62716d);font-size:.8rem;line-height:1.6}

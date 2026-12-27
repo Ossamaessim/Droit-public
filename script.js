@@ -15,7 +15,7 @@ function openLesson(id){const l=lessons.find(x=>x.id===id);if(!l)return;activeLe
 $('#resume-last-lesson').onclick=()=>{if(lastLessonId)openLesson(lastLessonId)};
 $('#flashcard-reveal').onclick=()=>{flashcardRevealed=!flashcardRevealed;renderFlashcard()};
 $('#flashcard-next').onclick=()=>{flashcardIndex++;flashcardRevealed=false;renderFlashcard()};
-$('#save-lesson-note').onclick=async()=>{const note=$('#lesson-note'),status=$('#lesson-note-status'),button=$('#save-lesson-note');if(!activeLesson||!window.DPSync||!window.DPSync.saveNote){status.textContent='ميزة الملاحظات غير مفعّلة بعد؛ حدّث قاعدة البيانات أولاً.';return}button.disabled=true;status.textContent='جارٍ الحفظ…';const ok=await window.DPSync.saveNote(activeLesson,note.value);button.disabled=false;status.textContent=ok?'تم حفظ ملاحظاتك في حسابك ✓':(window.DPSync.getLastNoteError&&window.DPSync.getLastNoteError()?('تعذر الحفظ ('+(window.DPSync.getLastNoteError().code||'خطأ')+'): '+(window.DPSync.getLastNoteError().message||'تحقق من صلاحيات Supabase وتنفيذ migration-v10.')):'تعذر الحفظ. تحقق من الجلسة والاتصال وتحديث قاعدة البيانات.')};
+$('#save-lesson-note').onclick=async()=>{const note=$('#lesson-note'),status=$('#lesson-note-status'),button=$('#save-lesson-note');if(!activeLesson||!window.DPSync||!window.DPSync.saveNote){status.textContent='ميزة الملاحظات غير مفعّلة بعد؛ حدّث قاعدة البيانات أولاً.';return}button.disabled=true;status.textContent='جارٍ الحفظ…';const ok=await window.DPSync.saveNote(activeLesson,note.value);button.disabled=false;if(ok)refreshNotebook();status.textContent=ok?'تم حفظ ملاحظاتك في حسابك ✓':(window.DPSync.getLastNoteError&&window.DPSync.getLastNoteError()?('تعذر الحفظ ('+(window.DPSync.getLastNoteError().code||'خطأ')+'): '+(window.DPSync.getLastNoteError().message||'تحقق من صلاحيات Supabase وتنفيذ migration-v10.')):'تعذر الحفظ. تحقق من الجلسة والاتصال وتحديث قاعدة البيانات.')};
 $('#mark-done').onclick=()=>{completed.has(activeLesson)?completed.delete(activeLesson):completed.add(activeLesson);saveSet('dp_done',completed);renderSubjects();$('#mark-done').textContent=completed.has(activeLesson)?'إلغاء علامة تمت المراجعة':'تمت مراجعة هذا المحور ✓';render()};$('#save-lesson').onclick=()=>toggleSaved(activeLesson);$('#search').addEventListener('input',render);document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render()});$('#reset-progress').onclick=()=>{if(confirm('هل تريد فعلاً إعادة ضبط المحاور التي تمت مراجعتها؟')){completed.clear();saveSet('dp_done',completed);render();renderSubjects()}};
 function startQuiz(){if(!quiz.length){const a=$('#quiz-area');a.classList.remove('hidden');a.innerHTML='<h3>لا توجد أسئلة متاحة حالياً</h3><p class="quiz-feedback">لم تُنشر أسئلة الاختبار بعد. أعد المحاولة لاحقاً أو تواصل مع المدير.</p>';a.scrollIntoView({behavior:'smooth',block:'start'});return}quizSession=window.DPRich?window.DPRich.uuid():null;quizIndex=0;quizScore=0;quizAnswered=false;quizOrder=quiz.map((_,i)=>i).sort(()=>Math.random()-0.5);$('#quiz-area').classList.remove('hidden');showQuestion();$('#quiz-area').scrollIntoView({behavior:'smooth',block:'start'})}
 function showQuestion(){const area=$('#quiz-area');if(quizIndex>=Math.min(20,quizOrder.length)){area.innerHTML=`<h3>انتهى الاختبار!</h3><p>نتيجتك: <strong>${quizScore} من 20</strong></p><p>${quizScore>=16?'ممتاز! راجع المحاور التي تحتاج إلى تثبيت.':quizScore>=12?'نتيجة جيدة؛ أعد قراءة الملخصات المرتبطة بالأسئلة.':'أنصحك بقراءة الدروس ثم إعادة الاختبار.'}</p><button id="retry-quiz" class="primary">إعادة الاختبار</button>`;$('#retry-quiz').onclick=startQuiz;return}const item=quiz[quizOrder[quizIndex]];area.innerHTML=`<p class="eyebrow">السؤال ${quizIndex+1} من 20</p><h3>${item.q}</h3><div>${item.a.map((a,i)=>`<button class="answer" data-answer="${i}">${['أ','ب','ج','د'][i]}. ${a}</button>`).join('')}</div><p id="quiz-feedback" class="quiz-feedback"></p><button id="next-question" class="primary hidden">${quizIndex===19?'عرض النتيجة':'السؤال التالي ←'}</button>`;document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{if(quizAnswered)return;quizAnswered=true;const correct=Number(b.dataset.answer)===item.correct;if(item.id!=null&&quizSession&&window.DPSync)window.DPSync.recordAnswer(item.id,Number(b.dataset.answer),quizSession);if(correct)quizScore++;document.querySelectorAll('[data-answer]').forEach(x=>{x.disabled=true;if(Number(x.dataset.answer)===item.correct)x.classList.add('correct')});if(!correct)b.classList.add('wrong');$('#quiz-feedback').textContent=(correct?'إجابة صحيحة. ':'ليست الإجابة الصحيحة. ')+item.why;$('#next-question').classList.remove('hidden')});$('#next-question').onclick=()=>{quizIndex++;quizAnswered=false;showQuestion()}}
@@ -44,9 +44,28 @@ async function openLegal(){
   }).join('');
 }
 window.DPApp={
-  setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML=''}},
+  setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard();refreshNotebook()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML='';refreshNotebook()}},
   setContent(c){lessons=c.lessons||[];quiz=c.quiz||[];documents=c.documents||[];render();updateResumeCard();renderFlashcard()},
   setLastLesson(id){lastLessonId=id||null;updateResumeCard()},
   loadProgress(done,savedIds){completed=new Set(done);saved=new Set(savedIds);render()},
   getProgress(){return{done:[...completed],saved:[...saved]}}
 };
+async function refreshNotebook(){
+  const box=$('#student-notebook'),list=$('#notebook-list'),status=$('#notebook-status');
+  if(!box||!list||!status)return;
+  if(!authed||!window.DPSync||!window.DPSync.loadAllNotes){box.classList.add('hidden');list.innerHTML='';return}
+  box.classList.remove('hidden');
+  status.textContent='جارٍ تحميل الملاحظات…';
+  const rows=await window.DPSync.loadAllNotes();
+  if(rows===null){status.textContent='تعذر تحميل الملاحظات. تحقق من الاتصال.';list.innerHTML='';return}
+  const items=rows.filter(r=>r.note&&r.note.trim());
+  if(!items.length){status.textContent='لا توجد ملاحظات بعد. اكتب ملاحظة في أي محور.';list.innerHTML='';return}
+  status.textContent=items.length+' ملاحظة';
+  list.innerHTML=items.map(r=>{
+    const l=lessons.find(x=>x.id===r.lesson_id);
+    const text=r.note.trim();
+    return `<li><button type="button" class="notebook-item" data-lesson="${esc2(r.lesson_id)}"><strong>${esc2(l?l.title:'محور غير متوفر')}</strong><span>${esc2(text.slice(0,90))}${text.length>90?'…':''}</span></button></li>`;
+  }).join('');
+  list.querySelectorAll('.notebook-item').forEach(b=>b.onclick=()=>{if(l_exists(b.dataset.lesson))openLesson(b.dataset.lesson)});
+}
+function l_exists(id){return lessons.some(x=>x.id===id)}
