@@ -707,9 +707,22 @@
 
   // ---- Documents (PDF in the private bucket) -------------------------------
 
+  const DOC_TYPE_OPTIONS = [
+    { value: 'constitution', label: 'دستور' }, { value: 'organique', label: 'قانون تنظيمي' }, { value: 'loi', label: 'قانون' },
+    { value: 'decret', label: 'مرسوم أو قرار' }, { value: 'texte', label: 'نص تنظيمي' }, { value: 'jurisprudence', label: 'اجتهاد قضائي' },
+    { value: 'decision', label: 'حكم أو قرار قضائي' }, { value: 'convention', label: 'اتفاقية دولية' }, { value: 'reference', label: 'مرجع أو كتاب' },
+    { value: 'article', label: 'مقال أو دراسة' }, { value: 'autre', label: 'أخرى' }
+  ];
   const docFields = (d) => [
     { name: 'title', label: 'عنوان الملف', required: true },
     { name: 'description', label: 'وصف', type: 'textarea', rows: 2 },
+    { name: 'doc_type', label: 'نوع النص', type: 'select', options: DOC_TYPE_OPTIONS },
+    { name: 'category', label: 'المجال القانوني (مثال: القانون الدستوري)' },
+    { name: 'reference_number', label: 'رقم النص (مثال: 03.01)' },
+    { name: 'issued_on', label: 'تاريخ الإصدار (YYYY-MM-DD، اختياري)' },
+    { name: 'updated_on', label: 'تاريخ آخر تحيين (YYYY-MM-DD، اختياري)' },
+    { name: 'source_url', label: 'رابط المصدر الرسمي (اختياري)' },
+    { name: 'allow_download', label: 'السماح للطالب بتحميل الملف', type: 'checkbox' },
     { name: 'group_key', label: 'القسم (يُعرض في الواجهة)', type: 'select', options: [{ value: 'legal', label: 'النصوص القانونية' }, { value: 'guide', label: 'دليل تبسيط المساطر' }, { value: 'lesson', label: 'مرتبط بدرس (اختر الدرس أدناه)' }] },
     { name: 'lesson_id', label: 'الدرس المرتبط (يظهر داخل الدرس)', type: 'select', options: [{ value: '', label: '— بدون درس —' }, ...state.lessons.map((l) => ({ value: l.id, label: `${l.title} (${subjectLabel(l.subject_key)})` }))] },
     { name: 'sort_order', label: 'الترتيب', type: 'number' },
@@ -730,7 +743,18 @@
     } else if (!existing) {
       throw new Error('اختر ملف PDF.');
     }
-    const row = { title: data.title, description: data.description || '', group_key: groupKey, lesson_id: lessonId, sort_order: data.sort_order ?? 0, published: data.published, storage_path: path };
+    const isoDate = (v) => {
+      const t = String(v || '').trim();
+      if (!t) return null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) throw new Error('التاريخ يجب أن يكون بالصيغة YYYY-MM-DD.');
+      return t;
+    };
+    const row = {
+      title: data.title, description: data.description || '', group_key: groupKey, lesson_id: lessonId, sort_order: data.sort_order ?? 0, published: data.published, storage_path: path,
+      doc_type: data.doc_type || 'autre', category: String(data.category || '').trim(), reference_number: String(data.reference_number || '').trim(),
+      issued_on: isoDate(data.issued_on), updated_on: isoDate(data.updated_on), source_url: String(data.source_url || '').trim(),
+      allow_download: data.allow_download !== false
+    };
     const res = existing
       ? await sb.from('documents').update(row).eq('id', existing.id)
       : await sb.from('documents').insert(row);

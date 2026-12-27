@@ -294,6 +294,27 @@
     return data || [];
   }
 
+  async function loadFavoriteDocIds() {
+    if (!currentUser) return [];
+    const { data, error } = await sb.from('user_document_favorites').select('document_id')
+      .eq('user_id', currentUser.id);
+    if (error) {
+      console.warn('[Droit-public] load doc favorites:', error.code || error.message);
+      return [];
+    }
+    return (data || []).map((r) => r.document_id);
+  }
+
+  async function setDocFavorite(docId, on) {
+    if (!currentUser || !docId) return false;
+    const req = on
+      ? sb.from('user_document_favorites').upsert({ user_id: currentUser.id, document_id: docId }, { onConflict: 'user_id,document_id' })
+      : sb.from('user_document_favorites').delete().eq('user_id', currentUser.id).eq('document_id', docId);
+    const { error } = await req;
+    if (error) console.warn('[Droit-public] doc favorite:', error.code || error.message);
+    return !error;
+  }
+
   async function loadStudentProfile() {
     if (!currentUser) throw new Error('لا توجد جلسة دخول صالحة.');
     const { data, error } = await sb.from('profiles')
@@ -320,7 +341,7 @@
     return true;
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
+  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
 
   // ---- Session handling ----------------------------------------------------
 
@@ -332,7 +353,7 @@
     subjects: 'key, label, icon, sort_order',
     lessons: 'id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, body_html, sort_order',
     quiz: 'id, question, options, correct, explanation, lesson_id, sort_order',
-    docs: 'storage_path, title, description, group_key, lesson_id, sort_order'
+    docs: 'id, storage_path, title, description, group_key, lesson_id, sort_order, doc_type, category, reference_number, issued_on, updated_on, source_url, allow_download'
   };
   const COLUMNS_V7 = {
     subjects: 'key, label, icon, sort_order',

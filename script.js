@@ -30,18 +30,56 @@ $('#close-subjects').onclick=()=>$('#subjects-dialog').close();
 $('#close-developer').onclick=()=>$('#developer-dialog').close();
 $('#close-legal').onclick=()=>$('#legal-dialog').close();
 $('#start-quiz').onclick=startQuiz;render();
+const DOC_TYPES={constitution:'دستور',organique:'قانون تنظيمي',loi:'قانون',decret:'مرسوم أو قرار',texte:'نص تنظيمي',jurisprudence:'اجتهاد قضائي',decision:'حكم أو قرار قضائي',convention:'اتفاقية دولية',reference:'مرجع أو كتاب',article:'مقال أو دراسة',autre:'أخرى'};
+let docFavorites=new Set();
+let legalFilter={q:'',category:'',type:'',onlyFav:false};
+let legalUrls=null;
 async function openLegal(){
   const list=$('#legal-list');
   const docs=documents.filter(d=>d.group_key==='legal'&&d.published!==false);
-  list.innerHTML=docs.length?'<p class="lead">جارٍ تحضير الملفات…</p>':'<p class="lead">لا توجد ملفات منشورة حالياً.</p>';
+  legalUrls=null;
+  list.innerHTML='<p class="lead">جارٍ تحضير الملفات…</p>';
   $('#legal-dialog').showModal();
-  let urls={};
-  try{urls=docs.length&&window.DPSync?await window.DPSync.getSignedUrls(docs.map(d=>d.storage_path),'pdfs'):{};}catch(e){urls={};}
-  list.innerHTML=docs.map(d=>{
-    const url=urls[d.storage_path];
-    if(!url)return `<section class="legal-document"><h3>${esc2(d.title)}</h3><p>تعذر تحميل هذا الملف حالياً.</p></section>`;
-    return `<section class="legal-document"><h3>${esc2(d.title)}</h3><p>${esc2(d.description)}</p><div class="legal-actions"><a class="primary" href="${esc2(url)}" target="_blank" rel="noopener">فتح</a><a class="secondary" href="${esc2(url)}" download>تحميل PDF</a></div><iframe title="${esc2(d.title)}" src="${esc2(url)}#toolbar=1&navpanes=0"></iframe></section>`;
+  if(window.DPSync&&window.DPSync.loadFavoriteDocIds){docFavorites=new Set(await window.DPSync.loadFavoriteDocIds());}
+  try{legalUrls=docs.length&&window.DPSync?await window.DPSync.getSignedUrls(docs.map(d=>d.storage_path),'pdfs'):{};}catch(e){legalUrls={};}
+  const cats=[...new Set(docs.map(d=>d.category).filter(Boolean))].sort();
+  list.innerHTML=`<div class="legal-tools"><input id="legal-search" type="search" placeholder="ابحث بالعنوان أو رقم النص أو الموضوع" value="${esc2(legalFilter.q)}"><div class="legal-filters"><select id="legal-category" aria-label="المجال"><option value="">كل المجالات</option>${cats.map(c=>`<option value="${esc2(c)}" ${legalFilter.category===c?'selected':''}>${esc2(c)}</option>`).join('')}</select><select id="legal-type" aria-label="نوع النص"><option value="">كل الأنواع</option>${Object.entries(DOC_TYPES).map(([k,v])=>`<option value="${k}" ${legalFilter.type===k?'selected':''}>${v}</option>`).join('')}</select><label class="check"><input type="checkbox" id="legal-only-fav" ${legalFilter.onlyFav?'checked':''}> المفضلة فقط</label></div></div><div id="legal-results"></div>`;
+  const readFilters=()=>{legalFilter={q:$('#legal-search').value.trim(),category:$('#legal-category').value,type:$('#legal-type').value,onlyFav:$('#legal-only-fav').checked};renderLegalResults()};
+  $('#legal-search').addEventListener('input',readFilters);
+  ['#legal-category','#legal-type','#legal-only-fav'].forEach(sel=>$(sel).addEventListener('change',readFilters));
+  renderLegalResults();
+}
+function renderLegalResults(){
+  const box=$('#legal-results');
+  if(!box)return;
+  const docs=documents.filter(d=>d.group_key==='legal'&&d.published!==false);
+  const q=legalFilter.q.toLowerCase();
+  const items=docs.filter(d=>
+    (!legalFilter.category||d.category===legalFilter.category)&&
+    (!legalFilter.type||(d.doc_type||'autre')===legalFilter.type)&&
+    (!legalFilter.onlyFav||docFavorites.has(d.id))&&
+    (!q||[d.title,d.reference_number,d.category,d.description].some(v=>String(v||'').toLowerCase().includes(q))));
+  if(!items.length){box.innerHTML='<p class="lead">لا توجد وثائق تطابق البحث.</p>';return}
+  box.innerHTML=items.map(d=>{
+    const url=legalUrls&&legalUrls[d.storage_path];
+    const fav=docFavorites.has(d.id);
+    const meta=[DOC_TYPES[d.doc_type]||'',d.category,d.reference_number?'رقم: '+d.reference_number:'',d.issued_on?'صدر: '+d.issued_on:'',d.updated_on?'محيّن: '+d.updated_on:''].filter(Boolean).join(' · ');
+    const actions=[
+      `<a class="primary" href="${esc2(url)}" target="_blank" rel="noopener">فتح</a>`,
+      d.allow_download!==false?`<a class="secondary" href="${esc2(url)}" download>تحميل PDF</a>`:'',
+      d.source_url?`<a class="secondary" href="${esc2(d.source_url)}" target="_blank" rel="noopener">المصدر الرسمي</a>`:''
+    ].join('');
+    return `<section class="legal-document"><div class="card-top"><h3>${esc2(d.title)}</h3><button type="button" class="text-button fav-doc" data-doc="${esc2(d.id)}" aria-pressed="${fav}">${fav?'★ محفوظة':'☆ حفظ في المفضلة'}</button></div>${meta?`<p class="muted">${esc2(meta)}</p>`:''}<p>${esc2(d.description)}</p>${url?`<div class="legal-actions">${actions}</div><iframe title="${esc2(d.title)}" src="${esc2(url)}#toolbar=1&navpanes=0"></iframe>`:'<p>تعذر تحميل هذا الملف حالياً.</p>'}</section>`;
   }).join('');
+  box.querySelectorAll('.fav-doc').forEach(b=>b.onclick=()=>toggleDocFavorite(b.dataset.doc));
+}
+async function toggleDocFavorite(id){
+  if(!window.DPSync||!window.DPSync.setDocFavorite)return;
+  const on=!docFavorites.has(id);
+  const ok=await window.DPSync.setDocFavorite(id,on);
+  if(!ok){alert('تعذر تحديث المفضلة. تحقق من الاتصال.');return}
+  if(on)docFavorites.add(id);else docFavorites.delete(id);
+  renderLegalResults();
 }
 window.DPApp={
   setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard();refreshNotebook()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML='';refreshNotebook()}},
