@@ -7,6 +7,17 @@
   const form = $('#auth-form');
   const emailInput = $('#auth-email');
   const passwordInput = $('#auth-password');
+  // Hold the eye button to show the password; releasing or moving away hides it again.
+  const peekBtn = $('#auth-peek');
+  if (peekBtn) {
+    const show = () => { passwordInput.type = 'text'; };
+    const hide = () => { passwordInput.type = 'password'; };
+    peekBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); show(); });
+    peekBtn.addEventListener('pointerup', hide);
+    peekBtn.addEventListener('pointerleave', hide);
+    peekBtn.addEventListener('pointercancel', hide);
+    peekBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
   const submitBtn = $('#auth-submit');
   const resendBtn = $('#auth-resend');
   const msgEl = $('#auth-message');
