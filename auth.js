@@ -73,12 +73,14 @@
     return false;
   }
 
+  // Each rule is matched against the message AND the error code that Supabase returns.
   const ERRORS = [
-    [/invalid login credentials/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
-    [/email not confirmed/i, 'لم يتم تأكيد بريدك الإلكتروني بعد. افتح الرسالة المرسلة إليك ثم أعد المحاولة.'],
-    [/already registered|already been registered/i, 'هذا البريد الإلكتروني مسجل بالفعل. جرّب تسجيل الدخول.'],
-    [/password should be at least|weak password/i, 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.'],
-    [/rate limit|too many|over_email_send_rate_limit/i, 'محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم أعد المحاولة.'],
+    [/invalid login credentials|invalid_credentials/i, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
+    [/email not confirmed|email_not_confirmed/i, 'لم يتم تأكيد بريدك الإلكتروني بعد. افتح الرسالة المرسلة إليك ثم أعد المحاولة.'],
+    [/user is banned|user_banned|banned/i, 'هذا الحساب موقوف مؤقتاً. تواصل مع المدير.'],
+    [/already registered|already been registered|user_already_exists/i, 'هذا البريد الإلكتروني مسجل بالفعل. جرّب تسجيل الدخول.'],
+    [/password should be at least|weak password|weak_password/i, 'كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.'],
+    [/rate limit|rate_limit|too many|over_email_send_rate_limit/i, 'محاولات كثيرة في وقت قصير. انتظر بضع دقائق ثم أعد المحاولة.'],
     [/failed to fetch|networkerror|load failed|err_name_not_resolved|err_internet_disconnected/i, 'تعذر الاتصال بالخادم. تحقق من الإنترنت أو جرّب شبكة أخرى، ثم أعد المحاولة.'],
     [/invalid email|email address .* is invalid/i, 'صيغة البريد الإلكتروني غير صحيحة.']
   ];
@@ -93,8 +95,12 @@
 
   function arabicError(err) {
     const text = (err && err.message) || '';
-    const hit = ERRORS.find(([re]) => re.test(text));
-    return hit ? hit[1] : 'تعذر إكمال العملية. حاول مرة أخرى.';
+    const code = (err && err.code) || '';
+    const hit = ERRORS.find(([re]) => re.test(text) || (code && re.test(code)));
+    if (hit) return hit[1];
+    // Unknown error: show the code so the cause can be found, instead of a vague message.
+    const detail = (code || text).toString().slice(0, 80);
+    return 'تعذر إكمال العملية. حاول مرة أخرى.' + (detail ? ' (رمز الخطأ: ' + detail + ')' : '');
   }
 
   function say(text, isError) {
