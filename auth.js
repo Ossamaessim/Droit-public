@@ -612,7 +612,9 @@
   // Sign out even when the server cannot be reached: fall back to clearing this browser only.
   async function signOutEverywhere() {
     try {
-      await sb.auth.signOut();
+      // supabase-js returns { error } instead of throwing when the server cannot be reached.
+      const { error } = await sb.auth.signOut();
+      if (error) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     } catch (e) {
       await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     }
