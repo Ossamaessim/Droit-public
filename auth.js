@@ -519,6 +519,7 @@
     }
     recoveryPending = false;
     localStorage.removeItem(RESET_KEY);
+    history.replaceState(null, '', location.pathname); // the reset link in the address bar is used up
     resetPassword.value = '';
     resetForm.classList.add('hidden');
     form.classList.remove('hidden');
@@ -528,6 +529,22 @@
     say('تم تغيير كلمة المرور بنجاح.');
     const { data: { session } } = await sb.auth.getSession();
     await handleSession(session);
+  });
+
+  // Back: leave the reset screen without a new password. Drop the reset link from the address bar,
+  // the reset flag and the temporary session, then show the login form again.
+  $('#reset-back').addEventListener('click', async () => {
+    recoveryPending = false;
+    localStorage.removeItem(RESET_KEY);
+    history.replaceState(null, '', location.pathname);
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    resetPassword.value = '';
+    resetForm.classList.add('hidden');
+    form.classList.remove('hidden');
+    document.querySelector('.auth-tabs').classList.remove('hidden');
+    forgotBtn.classList.remove('hidden');
+    $('#auth-title').textContent = 'سجّل الدخول للوصول إلى المحتوى';
+    showSignedOut();
   });
 
   // Watchdog: if Supabase never answers the first session check, stop waiting
