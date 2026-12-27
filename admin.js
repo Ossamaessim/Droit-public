@@ -888,6 +888,28 @@
     location.href = './';
   });
 
+  // ---- Developer info (table site_settings, key developer_info) ----------
+
+  const DEV_DEFAULT = 'أسامة السيمي طالب باحث مسلك القانون العام، مكناس';
+
+  async function loadDeveloper() {
+    const { data, error } = await sb.from('site_settings').select('value').eq('key', 'developer_info').maybeSingle();
+    if (error) {
+      toast(friendly(error), true);
+      return;
+    }
+    $('#dev-info').value = data ? data.value : DEV_DEFAULT;
+  }
+
+  $('#dev-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const value = $('#dev-info').value.trim();
+    if (!value) return toast('لا يمكن حفظ محتوى فارغ.', true);
+    const { error } = await sb.from('site_settings').upsert({ key: 'developer_info', value, updated_at: new Date().toISOString() });
+    if (error) return toast(friendly(error), true);
+    toast('تم الحفظ ✓');
+  });
+
   async function init() {
     const gate = $('#admin-gate');
     const { data: { session } } = await sb.auth.getSession();
@@ -910,6 +932,7 @@
     gate.classList.add('hidden');
     $('#admin-app').classList.remove('hidden');
     renderAll();
+    await loadDeveloper();
   }
 
   init();

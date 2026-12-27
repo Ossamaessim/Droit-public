@@ -266,6 +266,7 @@
     const failed = [subjects, lessons, quiz, docs].find((r) => r.error);
     if (failed) throw failed.error;
 
+    applyDeveloperInfo();
     window.DPApp.setContent({
       subjects: subjects.data,
       lessons: lessons.data.map((r) => ({
@@ -276,6 +277,23 @@
       quiz: quiz.data.map((r) => ({ id: r.id == null ? null : r.id, q: r.question, a: r.options, correct: r.correct, why: r.explanation, lesson: r.lesson_id || null })),
       documents: docs.data.map((d) => ({ ...d, lesson_id: d.lesson_id || null }))
     });
+  }
+
+  // Developer info is edited by the admin in the site_settings table. The text in index.html stays as the fallback.
+  async function applyDeveloperInfo() {
+    try {
+      const { data, error } = await sb.from('site_settings').select('value').eq('key', 'developer_info').maybeSingle();
+      if (error || !data || !data.value) return;
+      const box = document.querySelector('#developer-info');
+      if (!box) return;
+      box.replaceChildren(...data.value.split(/\n+/).map((s) => s.trim()).filter(Boolean).map((line) => {
+        const p = document.createElement('p');
+        p.textContent = line;
+        return p;
+      }));
+    } catch (e) {
+      // Keep the fallback text if the setting cannot be read.
+    }
   }
 
   async function fetchProfile(uid) {

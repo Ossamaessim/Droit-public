@@ -27,6 +27,7 @@
       <button class="admin-tab" data-tab="lessons" type="button">الدروس</button>
       <button class="admin-tab" data-tab="quiz" type="button">الاختبار</button>
       <button class="admin-tab" data-tab="files" type="button">ملفات PDF</button>
+      <button class="admin-tab" data-tab="developer" type="button">المطور</button>
     </nav>
 
     <section class="admin-panel" id="panel-users">
@@ -63,6 +64,14 @@
     <section class="admin-panel hidden" id="panel-files">
       <div class="admin-toolbar"><button class="primary" data-act="new-doc" type="button">+ رفع ملف PDF</button></div>
       <div class="admin-table-wrap"><table class="admin-table" id="table-files"></table></div>
+    </section>
+
+    <section class="admin-panel hidden" id="panel-developer">
+      <p class="admin-notice">النص يظهر في نافذة «المطور» لجميع المستخدمين المسجلين. كل سطر يظهر كفقرة مستقلة.</p>
+      <form id="dev-form" class="admin-form">
+        <label>معلومات المطور<textarea id="dev-info" rows="6" required></textarea></label>
+        <div class="dialog-actions"><button class="primary" type="submit">حفظ</button></div>
+      </form>
     </section>
   </div>
 </main>
