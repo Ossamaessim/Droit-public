@@ -73,7 +73,7 @@
 
   async function loadAll() {
     const [p, pr, s, l, q, d, f] = await Promise.all([
-      sb.from('profiles').select('id, email, role, access, created_at').order('created_at', { ascending: false }),
+      sb.from('profiles').select('id, email, role, access, created_at, full_name, phone, academic_year, specialty').order('created_at', { ascending: false }),
       sb.from('user_progress').select('user_id, done, saved, updated_at'),
       sb.from('subjects').select('*').order('sort_order'),
       sb.from('lessons').select('*').order('sort_order'),
@@ -186,7 +186,7 @@
     const q = $('#search-users').value.trim().toLowerCase();
     const total = state.lessons.length;
     const rows = state.profiles
-      .filter((p) => !q || (p.email || '').toLowerCase().includes(q))
+      .filter((p) => !q || [p.email,p.full_name,p.phone,p.academic_year,p.specialty].some(v => String(v || '').toLowerCase().includes(q)))
       .map((p) => {
         const pr = state.progress[p.id] || { done: [], saved: [], updated_at: null };
         const done = doneCount(p.id);
@@ -194,6 +194,7 @@
         const qs = quizStats(p.id);
         return `<tr>
           <td dir="ltr">${esc(p.email)}</td>
+          <td>${esc(p.full_name || '—')}<small class="muted" style="display:block">${esc(p.phone || '—')} · ${esc(p.academic_year || '—')} · ${esc(p.specialty || '—')}</small></td>
           <td>${fmtDate(p.created_at)}</td>
           <td><select data-access="${esc(p.id)}" ${isMe ? 'disabled title="لا يمكنك تعديل حسابك"' : ''}>${Object.keys(ACCESS).map((k) => `<option value="${k}" ${p.access === k ? 'selected' : ''}>${ACCESS[k]}</option>`).join('')}</select></td>
           <td>${p.role === 'admin' ? '<span class="badge">مدير</span>' : 'مستخدم'}</td>
@@ -204,8 +205,8 @@
           <td class="actions"><button class="secondary small" data-act="details" data-id="${esc(p.id)}" type="button">التفاصيل</button>${isMe || p.role === 'admin' ? '' : `<button class="secondary small danger" data-act="delete-user" data-id="${esc(p.id)}" type="button">حذف</button>`}</td>
         </tr>`;
       }).join('');
-    $('#table-users').innerHTML = head(['البريد الإلكتروني', 'تاريخ التسجيل', 'الحالة', 'الدور', 'الدروس المنجزة', 'نتائج الاختبارات', 'المواد المفضلة', 'آخر تحديث', '']) +
-      `<tbody>${rows || emptyRow(9)}</tbody>`;
+    $('#table-users').innerHTML = head(['البريد الإلكتروني', 'معلومات الطالب', 'تاريخ التسجيل', 'الحالة', 'الدور', 'الدروس المنجزة', 'نتائج الاختبارات', 'المواد المفضلة', 'آخر تحديث', '']) +
+      `<tbody>${rows || emptyRow(10)}</tbody>`;
   }
 
   function renderSubjects() {

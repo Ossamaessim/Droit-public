@@ -29,7 +29,7 @@
     <button id="auth-retry" class="text-button hidden" type="button">إعادة المحاولة</button><button id="auth-resend" class="text-button hidden" type="button">إعادة إرسال رسالة التأكيد</button><button id="auth-signout" class="text-button" type="button">تسجيل الخروج</button>
   </div>
 </section>
-<header class="hero"><div class="hero-nav"><button id="open-subjects" class="subjects-button" type="button">📚 المواد الدراسية</button><button id="go-home" class="home-button hidden" type="button">⌂ الرئيسية</button><a id="admin-link" class="home-button hidden" href="admin.html">⚙️ لوحة التحكم</a><button id="logout-button" class="home-button hidden" type="button">تسجيل الخروج</button></div><div class="hero-inner"><img class="hero-logo" src="icon-192.png" width="56" height="56" alt="" aria-hidden="true"><h1>فضاؤك للمراجعة <span>والاستعداد</span></h1><p class="subtitle">دروس منظمة · ملخصات مركزة · اختبارات للاستعداد للمباريات</p><div class="install-row"><button id="install-app" class="install-button hidden" type="button">⬇ تثبيت التطبيق على الهاتف</button><span id="install-help" class="install-help">يمكنك إضافة التطبيق إلى الشاشة الرئيسية من قائمة المتصفح.</span></div><div class="stats"><div><strong id="total-count">21</strong><small>محوراً دراسياً</small></div><div><strong id="done-count">0</strong><small>محاور تمت مراجعتها</small></div><div><strong id="progress-percent">0%</strong><small>نسبة التقدم</small></div></div></div></header>
+<header class="hero"><div class="hero-nav"><button id="open-subjects" class="subjects-button" type="button">📚 المواد الدراسية</button><button id="go-home" class="home-button hidden" type="button">⌂ الرئيسية</button><button id="student-profile-open" class="home-button hidden" type="button">👤 ملف الطالب</button><a id="admin-link" class="home-button hidden" href="admin.html">⚙️ لوحة التحكم</a><button id="logout-button" class="home-button hidden" type="button">تسجيل الخروج</button></div><div class="hero-inner"><img class="hero-logo" src="icon-192.png" width="56" height="56" alt="" aria-hidden="true"><h1>فضاؤك للمراجعة <span>والاستعداد</span></h1><p class="subtitle">دروس منظمة · ملخصات مركزة · اختبارات للاستعداد للمباريات</p><div class="install-row"><button id="install-app" class="install-button hidden" type="button">⬇ تثبيت التطبيق على الهاتف</button><span id="install-help" class="install-help">يمكنك إضافة التطبيق إلى الشاشة الرئيسية من قائمة المتصفح.</span></div><div class="stats"><div><strong id="total-count">21</strong><small>محوراً دراسياً</small></div><div><strong id="done-count">0</strong><small>محاور تمت مراجعتها</small></div><div><strong id="progress-percent">0%</strong><small>نسبة التقدم</small></div></div></div></header>
 <main class="container">
   <section class="home-dashboard" id="home-dashboard"><aside class="side"><h2>خطة المراجعة</h2><p>ابدأ بالمفاهيم الأساسية، ثم انتقل إلى التحليل والنقاش، واختبر فهمك في نهاية كل محور.</p><div class="progress-track"><span id="progress-bar"></span></div><p class="muted" id="progress-label">أنجزت 0 من 21 محوراً</p><p class="muted sync-status" id="sync-status" role="status"></p>
 <div class="learning-resume" id="learning-resume"><p class="eyebrow">متابعة الدراسة</p><p id="last-lesson-label">لم تبدأ درساً بعد.</p><button id="resume-last-lesson" class="primary hidden" type="button">متابعة آخر درس ←</button></div>
@@ -52,4 +52,18 @@
   <div class="lesson-note-actions"><span id="lesson-note-status" class="muted" role="status"></span><button id="save-lesson-note" class="secondary" type="button">حفظ الملاحظات</button></div>
 </section>
 <div class="dialog-actions"><button id="mark-done" class="primary">تمت مراجعة هذا المحور ✓</button><button id="save-lesson" class="secondary">☆ حفظ للمراجعة</button></div></dialog>
+
+<dialog id="student-profile-dialog" class="student-profile-dialog">
+  <div class="dialog-head"><h2>ملفي الدراسي ومعلومات استعادة الحساب</h2><button id="student-profile-close" class="close" type="button" aria-label="إغلاق">×</button></div>
+  <p class="lead">احفظ معلوماتك لتسهيل التواصل والتحقق من هويتك عند فقدان الوصول إلى بريدك الإلكتروني.</p>
+  <form id="student-profile-form" class="student-profile-form">
+    <label>الاسم الكامل<input id="student-full-name" type="text" maxlength="120" autocomplete="name" required placeholder="الاسم الكامل"></label>
+    <label>رقم الهاتف<input id="student-phone" type="tel" maxlength="24" autocomplete="tel" required placeholder="+2126XXXXXXXX"></label>
+    <label>السنة الدراسية<select id="student-year" required><option value="">اختر السنة الدراسية</option><option>السنة الأولى</option><option>السنة الثانية</option><option>السنة الثالثة</option><option>ماستر 1</option><option>ماستر 2</option><option>دكتوراه</option><option>أخرى</option></select></label>
+    <label>التخصص<input id="student-specialty" type="text" maxlength="120" required placeholder="مثال: القانون العام"></label>
+    <p id="student-profile-status" class="muted" role="status"></p>
+    <button id="student-profile-save" class="primary" type="submit">حفظ معلوماتي</button>
+  </form>
+  <div class="recovery-notice"><strong>بخصوص فقدان البريد الإلكتروني</strong><p>هذه المعلومات تساعد الإدارة على التحقق من هويتك واسترجاع الحساب. رقم الهاتف وحده لا يغيّر البريد أو كلمة المرور تلقائياً؛ لا تشارك كلمة مرورك أو رموز التحقق مع أي شخص.</p></div>
+</dialog>
 </body></html>

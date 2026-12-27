@@ -150,3 +150,15 @@ body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-r
 .lesson-notes textarea{width:100%;min-height:110px;resize:vertical;padding:.8rem;border:1px solid var(--line,#d9e2dc);border-radius:12px;font:inherit;line-height:1.8;background:var(--surface,#fff);color:inherit}
 .lesson-notes h3{margin:.2rem 0 .7rem}
 @media(max-width:600px){.flashcard-actions,.lesson-note-actions{align-items:stretch}.flashcard-actions button,.lesson-note-actions button{width:100%}}
+
+
+/* ملف الطالب */
+.student-profile-dialog{width:min(92vw,620px);max-height:88vh;border:1px solid #dce6e1;border-radius:20px;padding:clamp(18px,4vw,28px);color:#20332f}
+.student-profile-dialog::backdrop{background:rgba(8,30,27,.68);backdrop-filter:blur(3px)}
+.student-profile-form{display:grid;gap:14px;margin-top:18px}
+.student-profile-form label{display:grid;gap:7px;font-weight:700}
+.student-profile-form input,.student-profile-form select{width:100%;min-height:46px;border:1px solid #d8e3de;border-radius:12px;padding:10px 12px;background:#fff;color:#20332f;font:inherit}
+.student-profile-form input:focus,.student-profile-form select:focus{outline:2px solid #b18a42;outline-offset:2px}
+.student-profile-form button{justify-self:start}
+.recovery-notice{margin-top:18px;padding:14px;border-radius:12px;background:#f3f6f4;border:1px solid #dce6e1;line-height:1.8}
+.recovery-notice p{margin:5px 0 0;font-size:.92rem}

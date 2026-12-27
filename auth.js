@@ -94,6 +94,7 @@
   let pushAgain = false;
   let sessionRefreshPromise = null;
   let authEventQueue = Promise.resolve();
+  let lastNoteError = null;
 
   function arabicError(err) {
     const text = (err && err.message) || '';
@@ -263,23 +264,52 @@
     const { data, error } = await sb.from('student_notes').select('note')
       .eq('user_id', currentUser.id).eq('lesson_id', lessonId).maybeSingle();
     if (error) {
+      lastNoteError = error;
       console.warn('[Droit-public] load note:', error.code || error.message);
-      return '';
+      return null;
     }
+    lastNoteError = null;
     return data ? (data.note || '') : '';
   }
 
   async function saveNote(lessonId, note) {
-    if (!currentUser || !loaded || !lessonId) return false;
+    if (!currentUser || !lessonId) return false;
     const { error } = await sb.from('student_notes').upsert({
       user_id: currentUser.id, lesson_id: lessonId, note: String(note || ''),
       updated_at: new Date().toISOString()
     }, { onConflict: 'user_id,lesson_id' });
-    if (error) console.warn('[Droit-public] save note:', error.message);
+    lastNoteError = error || null;
+    if (error) console.warn('[Droit-public] save note:', error.code || error.message);
     return !error;
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote };
+  async function loadStudentProfile() {
+    if (!currentUser) throw new Error('لا توجد جلسة دخول صالحة.');
+    const { data, error } = await sb.from('profiles')
+      .select('full_name, phone, academic_year, specialty')
+      .eq('id', currentUser.id).maybeSingle();
+    if (error) throw error;
+    return data || {};
+  }
+
+  async function saveStudentProfile(profile) {
+    if (!currentUser) throw new Error('انتهت الجلسة. أعد تسجيل الدخول.');
+    const payload = {
+      full_name: String(profile.full_name || '').trim(),
+      phone: String(profile.phone || '').trim(),
+      academic_year: String(profile.academic_year || '').trim(),
+      specialty: String(profile.specialty || '').trim(),
+      updated_at: new Date().toISOString()
+    };
+    if (!payload.full_name || !payload.phone || !payload.academic_year || !payload.specialty) {
+      throw new Error('يرجى ملء جميع الحقول.');
+    }
+    const { error } = await sb.from('profiles').update(payload).eq('id', currentUser.id);
+    if (error) throw error;
+    return true;
+  }
+
+  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
 
   // ---- Session handling ----------------------------------------------------
 
@@ -398,6 +428,7 @@
     retryBtn.classList.add('hidden');
     logoutBtn.classList.add('hidden');
     adminLink.classList.add('hidden');
+    const profileButton = $('#student-profile-open'); if (profileButton) profileButton.classList.add('hidden');
     window.DPApp.setAuthed(false);
     say(text, false);
     setStatus('');
@@ -412,6 +443,7 @@
     retryBtn.classList.add('hidden');
     logoutBtn.classList.add('hidden');
     adminLink.classList.add('hidden');
+    const profileButton = $('#student-profile-open'); if (profileButton) profileButton.classList.add('hidden');
     window.DPApp.setAuthed(false);
     passwordInput.value = '';
     setStatus('');
@@ -436,6 +468,7 @@
     document.body.classList.remove('is-checking');
     logoutBtn.classList.add('hidden');
     adminLink.classList.add('hidden');
+    const profileButton = $('#student-profile-open'); if (profileButton) profileButton.classList.add('hidden');
     window.DPApp.setAuthed(false);
     say(text, true);
     setStatus('');
@@ -492,6 +525,7 @@
     authCard.classList.remove('is-blocked');
     retryBtn.classList.add('hidden');
     logoutBtn.classList.remove('hidden');
+    const profileBtn = $('#student-profile-open'); if (profileBtn) profileBtn.classList.remove('hidden');
     logoutBtn.title = currentUser.email || '';
     try {
       await loadContent();
@@ -780,6 +814,47 @@
     }
     showSignedOut();
   }
+
+
+  const profileDialog = $('#student-profile-dialog');
+  const profileForm = $('#student-profile-form');
+  const profileStatus = $('#student-profile-status');
+  $('#student-profile-open')?.addEventListener('click', async () => {
+    if (!profileDialog || !window.DPSync) return;
+    profileDialog.showModal();
+    profileStatus.textContent = 'جارٍ تحميل معلوماتك…';
+    try {
+      const p = await loadStudentProfile();
+      $('#student-full-name').value = p.full_name || '';
+      $('#student-phone').value = p.phone || '';
+      $('#student-year').value = p.academic_year || '';
+      $('#student-specialty').value = p.specialty || '';
+      profileStatus.textContent = 'يمكنك تحديث معلوماتك في أي وقت.';
+    } catch (e) {
+      profileStatus.textContent = 'تعذر تحميل الملف الدراسي: ' + ((e && (e.code || e.message)) || 'خطأ غير معروف');
+    }
+  });
+  $('#student-profile-close')?.addEventListener('click', () => profileDialog?.close());
+  profileForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('#student-profile-save');
+    button.disabled = true;
+    profileStatus.textContent = 'جارٍ حفظ معلوماتك…';
+    try {
+      await saveStudentProfile({
+        full_name: $('#student-full-name').value,
+        phone: $('#student-phone').value,
+        academic_year: $('#student-year').value,
+        specialty: $('#student-specialty').value
+      });
+      profileStatus.textContent = 'تم حفظ معلوماتك بنجاح في حسابك ✓';
+    } catch (e) {
+      console.error('[Droit-public] student profile save:', e);
+      profileStatus.textContent = 'تعذر الحفظ: ' + ((e && (e.code || e.message)) || 'تحقق من تنفيذ migration-v10 في Supabase.');
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   logoutBtn.addEventListener('click', signOutEverywhere);
 
