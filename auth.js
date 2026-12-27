@@ -375,7 +375,8 @@
   function showRetry(text) {
     currentUser = null; // the next session event or the retry button checks again
     if (document.body.classList.contains('is-authed')) {
-      setStatus(text + ' المحتوى المفتوح ما زال متاحاً.', true);
+      // The app is already on screen but its content did not load: say so plainly.
+      setStatus(text, true);
       return;
     }
     authCard.classList.add('is-blocked');
@@ -392,6 +393,8 @@
   const RESET_KEY = 'dp_reset_requested';
   // Shared by handleSession (outside startAuth) and the reset block (inside it).
   let recoveryPending = false;
+  // showRecovery lives inside startAuth (it needs its form elements), so it is registered here when startAuth runs.
+  let showRecoveryView = null;
   function isRecoveryFlow() {
     if (/type=recovery/.test(location.hash + location.search)) return true;
     const at = Number(localStorage.getItem(RESET_KEY) || 0);
@@ -405,7 +408,8 @@
     }
     if (recoveryPending || isRecoveryFlow()) {
       recoveryPending = true;
-      showRecovery();
+      if (showRecoveryView) showRecoveryView();
+      else showSignedOut();
       return;
     }
     if (currentUser && currentUser.id === session.user.id) return; // token refresh, nothing to do
@@ -483,6 +487,8 @@
     say('');
   }
 
+  showRecoveryView = showRecovery;
+
   forgotBtn.addEventListener('click', async () => {
     const email = emailInput.value.trim();
     if (!email) {
@@ -526,15 +532,32 @@
 
   // Watchdog: if Supabase never answers the first session check, stop waiting
   // forever and offer a retry instead of leaving the card on "جارٍ التحقق من الجلسة".
+  // On a slow connection the first answer can take longer than 8 seconds. So the watchdog asks again
+  // a few times (and loads the content itself) before it shows an error.
   let sessionSeen = false;
-  // Mobile Safari may suspend a tab or take longer to initialize/refresh
-  // the persisted Supabase session on a slow connection. Eight seconds was
-  // too aggressive and produced a false timeout while the session was valid.
-  const watchdog = setTimeout(() => {
-    if (!sessionSeen && !recoveryPending) {
-      showRetry('استغرق التحقق من الجلسة وقتاً أطول من المعتاد. تحقق من الاتصال ثم اضغط إعادة المحاولة.');
-    }
-  }, 25000);
+  let watchdogTries = 0;
+  let watchdog = null;
+  function armWatchdog() {
+    return setTimeout(async () => {
+      if (sessionSeen || recoveryPending) return;
+      watchdogTries += 1;
+      if (watchdogTries < 3) {
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          if (!sessionSeen && !recoveryPending) {
+            sessionSeen = true;
+            await handleSession(session);
+          }
+        } catch (e) {
+          // The next attempt will try again.
+        }
+        if (!sessionSeen) watchdog = armWatchdog();
+        return;
+      }
+      showRetry('تعذر الاتصال بالخادم لتحميل المحتوى. تحقق من الإنترنت ثم أعد تحميل الصفحة.');
+    }, 8000);
+  }
+  watchdog = armWatchdog();
 
   sb.auth.onAuthStateChange((event, session) => {
     sessionSeen = true;
@@ -552,17 +575,26 @@
   retryBtn.addEventListener('click', async () => {
     retryBtn.disabled = true;
     say('جارٍ إعادة التحقق من حسابك…');
+    const { data: { session } } = await sb.auth.getSession();
+    retryBtn.disabled = false;
+    currentUser = null;
+    await handleSession(session);
+  });
+
+  // Keep the session fresh while the app is open, and when it comes back from the background
+  // (after the phone or a tab was idle). getSession() renews an access token that is about to expire,
+  // so the app does not wait until the token has already expired and then send the user to the login screen.
+  async function keepSessionFresh() {
+    if (!currentUser || recoveryPending) return;
     try {
-      const { data, error } = await sb.auth.getSession();
-      if (error) throw error;
-      currentUser = null;
-      await handleSession(data ? data.session : null);
+      await sb.auth.getSession();
     } catch (e) {
-      console.warn('[Droit-public] session retry:', e && e.message ? e.message : e);
-      showRetry('تعذر الاتصال بخدمة الجلسات حالياً. تحقق من الإنترنت ثم أعد المحاولة.');
-    } finally {
-      retryBtn.disabled = false;
+      // A network failure here is not a sign-out. The next check will try again.
     }
+  }
+  setInterval(keepSessionFresh, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') keepSessionFresh();
   });
 
   // ---- UI ------------------------------------------------------------------
