@@ -970,7 +970,15 @@
     out.textContent = 'جارٍ البحث في النصوص…';
     const { data, error } = await sb.functions.invoke('legal-assistant', { body: { question } });
     if (error) {
-      out.textContent = 'تعذر الحصول على إجابة. تحقق من تفعيل الخدمة وأعد المحاولة.';
+      // نعرض سبب الخطأ الحقيقي من الدالة إن وُجد.
+      let detail = '';
+      try {
+        const body = await error.context.json();
+        detail = body.detail || body.error || '';
+      } catch (e) {
+        detail = '';
+      }
+      out.textContent = 'تعذر الحصول على إجابة' + (detail ? ': ' + detail : '. تحقق من تفعيل الخدمة وأعد المحاولة.');
       return;
     }
     const p = document.createElement('p');
