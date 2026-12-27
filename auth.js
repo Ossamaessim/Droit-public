@@ -7,16 +7,21 @@
   const form = $('#auth-form');
   const emailInput = $('#auth-email');
   const passwordInput = $('#auth-password');
-  // Hold the eye button to show the password; releasing or moving away hides it again.
+  // Eye button: a tap shows the password, a second tap hides it.
+  // On a computer, moving the pointer away from the button also hides it.
   const peekBtn = $('#auth-peek');
   if (peekBtn) {
-    const show = () => { passwordInput.type = 'text'; };
-    const hide = () => { passwordInput.type = 'password'; };
-    peekBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); show(); });
-    peekBtn.addEventListener('pointerup', hide);
-    peekBtn.addEventListener('pointerleave', hide);
-    peekBtn.addEventListener('pointercancel', hide);
-    peekBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    const setVisible = (visible) => {
+      passwordInput.type = visible ? 'text' : 'password';
+      peekBtn.setAttribute('aria-pressed', String(visible));
+    };
+    peekBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      setVisible(passwordInput.type === 'password');
+    });
+    peekBtn.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') setVisible(false);
+    });
   }
   const submitBtn = $('#auth-submit');
   const resendBtn = $('#auth-resend');
