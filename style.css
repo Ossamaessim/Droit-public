@@ -139,3 +139,14 @@ body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-r
 .update-banner span{flex:1 1 200px}
 .update-banner .text-button{color:#e9d59a}
 .app-version{text-align:center;font-size:.8rem;opacity:.7;margin-top:6px}
+
+
+/* Learning workspace: resume study, recall cards and private lesson notes. */
+.learning-resume,.flashcard-panel,.lesson-notes{margin:1rem 0;padding:1rem;border:1px solid var(--line,#d9e2dc);border-radius:16px;background:var(--surface,#fff)}
+.learning-resume p,.flashcard-panel p{line-height:1.8}
+.flashcard-panel h3{margin:.35rem 0 .7rem;line-height:1.8}
+.flashcard-panel #flashcard-back{padding:.8rem;border-radius:12px;background:var(--soft,#f3f6f4);white-space:pre-wrap}
+.flashcard-actions,.lesson-note-actions{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;margin-top:.8rem}
+.lesson-notes textarea{width:100%;min-height:110px;resize:vertical;padding:.8rem;border:1px solid var(--line,#d9e2dc);border-radius:12px;font:inherit;line-height:1.8;background:var(--surface,#fff);color:inherit}
+.lesson-notes h3{margin:.2rem 0 .7rem}
+@media(max-width:600px){.flashcard-actions,.lesson-note-actions{align-items:stretch}.flashcard-actions button,.lesson-note-actions button{width:100%}}

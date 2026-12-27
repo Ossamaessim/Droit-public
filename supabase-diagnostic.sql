@@ -37,3 +37,18 @@ order by schemaname, tablename, policyname;
 
 -- 6. Bucket الملفات: يجب أن يكون public = false.
 select id, public from storage.buckets where id = 'pdfs';
+
+
+-- 7. ميزات متابعة الدراسة (بعد تنفيذ supabase-migration-v9-learning.sql)
+select table_name
+from information_schema.tables
+where table_schema = 'public'
+  and table_name in ('student_learning_state', 'student_notes')
+order by table_name;
+
+-- 8. سياسات خصوصية تقدم الدراسة وملاحظات الطالب
+select tablename, policyname, cmd, roles
+from pg_policies
+where schemaname = 'public'
+  and tablename in ('student_learning_state', 'student_notes')
+order by tablename, policyname;

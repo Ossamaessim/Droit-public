@@ -92,6 +92,8 @@
   let saveTimer = null;
   let pushing = false;
   let pushAgain = false;
+  let sessionRefreshPromise = null;
+  let authEventQueue = Promise.resolve();
 
   function arabicError(err) {
     const text = (err && err.message) || '';
@@ -232,7 +234,52 @@
     return !error;
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer };
+  // Learning data is stored per authenticated user in dedicated RLS-protected tables.
+  async function loadLearningState() {
+    if (!currentUser) return null;
+    const { data, error } = await sb.from('student_learning_state')
+      .select('last_lesson_id, last_opened_at')
+      .eq('user_id', currentUser.id).maybeSingle();
+    if (error) {
+      console.warn('[Droit-public] student_learning_state:', error.code || error.message);
+      return null; // The app remains compatible until migration v9 is applied.
+    }
+    return data || null;
+  }
+
+  async function saveLastLesson(lessonId) {
+    if (!currentUser || !loaded || !lessonId) return false;
+    const { error } = await sb.from('student_learning_state').upsert({
+      user_id: currentUser.id,
+      last_lesson_id: lessonId,
+      last_opened_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+    if (error) console.warn('[Droit-public] save last lesson:', error.message);
+    return !error;
+  }
+
+  async function loadNote(lessonId) {
+    if (!currentUser || !lessonId) return '';
+    const { data, error } = await sb.from('student_notes').select('note')
+      .eq('user_id', currentUser.id).eq('lesson_id', lessonId).maybeSingle();
+    if (error) {
+      console.warn('[Droit-public] load note:', error.code || error.message);
+      return '';
+    }
+    return data ? (data.note || '') : '';
+  }
+
+  async function saveNote(lessonId, note) {
+    if (!currentUser || !loaded || !lessonId) return false;
+    const { error } = await sb.from('student_notes').upsert({
+      user_id: currentUser.id, lesson_id: lessonId, note: String(note || ''),
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,lesson_id' });
+    if (error) console.warn('[Droit-public] save note:', error.message);
+    return !error;
+  }
+
+  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote };
 
   // ---- Session handling ----------------------------------------------------
 
@@ -452,10 +499,21 @@
       setStatus('تعذر تحميل المحتوى. أعد تحميل الصفحة عند توفر الاتصال.', true);
     }
     await loadProgress();
+    const learningState = await loadLearningState();
+    if (learningState && learningState.last_lesson_id && window.DPApp.setLastLesson) {
+      window.DPApp.setLastLesson(learningState.last_lesson_id);
+    }
     window.DPApp.setAuthed(true);
     say('');
     document.body.classList.remove('is-checking');
     document.body.classList.add('is-authed');
+  }
+
+  function queueSessionHandling(session) {
+    authEventQueue = authEventQueue
+      .then(() => handleSession(session))
+      .catch((err) => console.error('[Droit-public] auth event:', err));
+    return authEventQueue;
   }
 
   function startAuth() {
@@ -534,7 +592,7 @@
     $('#auth-title').textContent = 'سجّل الدخول للوصول إلى المحتوى';
     say('تم تغيير كلمة المرور بنجاح.');
     const { data: { session } } = await sb.auth.getSession();
-    await handleSession(session);
+    await queueSessionHandling(session);
   });
 
   // Back: leave the reset screen without a new password. Drop the reset link from the address bar,
@@ -569,7 +627,7 @@
           const { data: { session } } = await sb.auth.getSession();
           if (!sessionSeen && !recoveryPending) {
             sessionSeen = true;
-            await handleSession(session);
+            await queueSessionHandling(session);
           }
         } catch (e) {
           // The next attempt will try again.
@@ -582,6 +640,8 @@
   }
   watchdog = armWatchdog();
 
+  // Queue auth events: rapid INITIAL_SESSION / SIGNED_IN / SIGNED_OUT events must not
+  // race while profile permissions and content are being loaded.
   sb.auth.onAuthStateChange((event, session) => {
     sessionSeen = true;
     clearTimeout(watchdog);
@@ -592,7 +652,7 @@
     }
     if (recoveryPending) return;
     if (!session && event !== 'SIGNED_OUT' && event !== 'INITIAL_SESSION') return;
-    setTimeout(() => handleSession(session), 0);
+    queueSessionHandling(session);
   });
 
   retryBtn.addEventListener('click', async () => {
@@ -601,24 +661,41 @@
     const { data: { session } } = await sb.auth.getSession();
     retryBtn.disabled = false;
     currentUser = null;
-    await handleSession(session);
+    await queueSessionHandling(session);
   });
 
-  // Keep the session fresh while the app is open, and when it comes back from the background
-  // (after the phone or a tab was idle). getSession() renews an access token that is about to expire,
-  // so the app does not wait until the token has already expired and then send the user to the login screen.
+  // Single-flight refresh: a timer, foreground event and online event may fire together.
+  // A transient network error never clears a locally valid session.
   async function keepSessionFresh() {
-    if (!currentUser || recoveryPending) return;
-    try {
-      await sb.auth.getSession();
-    } catch (e) {
-      // A network failure here is not a sign-out. The next check will try again.
-    }
+    if (!currentUser || recoveryPending || document.visibilityState === 'hidden') return;
+    if (sessionRefreshPromise) return sessionRefreshPromise;
+    sessionRefreshPromise = (async () => {
+      try {
+        const { data, error } = await sb.auth.getSession();
+        if (error) throw error;
+        const session = data && data.session;
+        if (!session) return;
+        const expiresAt = Number(session.expires_at || 0);
+        const now = Math.floor(Date.now() / 1000);
+        if (expiresAt && expiresAt <= now + 180) {
+          const refreshed = await sb.auth.refreshSession();
+          if (refreshed.error) throw refreshed.error;
+        }
+      } catch (e) {
+        // Supabase's auth state listener handles a definitive SIGNED_OUT.
+        // Offline/temporary errors are retried on the next timer/foreground/online event.
+        console.warn('[Droit-public] session refresh deferred:', e && (e.code || e.message || e));
+      } finally {
+        sessionRefreshPromise = null;
+      }
+    })();
+    return sessionRefreshPromise;
   }
   setInterval(keepSessionFresh, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') keepSessionFresh();
   });
+  window.addEventListener('online', keepSessionFresh);
 
   // ---- UI ------------------------------------------------------------------
 
