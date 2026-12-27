@@ -28,6 +28,7 @@
       <button class="admin-tab" data-tab="quiz" type="button">الاختبار</button>
       <button class="admin-tab" data-tab="files" type="button">ملفات PDF</button>
       <button class="admin-tab" data-tab="developer" type="button">المطور</button>
+      <button class="admin-tab" data-tab="assistant" type="button">المساعد القانوني</button>
     </nav>
 
     <section class="admin-panel" id="panel-users">
@@ -72,6 +73,19 @@
         <label>معلومات المطور<textarea id="dev-info" rows="6" required></textarea></label>
         <div class="dialog-actions"><button class="primary" type="submit">حفظ</button></div>
       </form>
+    </section>
+
+    <section class="admin-panel hidden" id="panel-assistant">
+      <p class="admin-notice">تجربة أولية: المساعد يجيب من النصوص القانونية المفهرسة فقط، ولا يستعمل معرفة عامة. كل إجابة تذكر مصدرها.</p>
+      <div class="admin-toolbar">
+        <button class="secondary" id="legal-index" type="button">فهرسة النصوص القانونية</button>
+        <p id="legal-index-status" class="muted"></p>
+      </div>
+      <form id="ask-form" class="admin-form">
+        <label>اطرح سؤالاً<input id="ask-q" type="text" maxlength="500" required placeholder="مثال: ما هي شروط ..."></label>
+        <div class="dialog-actions"><button class="primary" type="submit">إرسال</button></div>
+      </form>
+      <div id="ask-answer" class="admin-notice" aria-live="polite"></div>
     </section>
   </div>
 </main>

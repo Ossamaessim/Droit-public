@@ -888,6 +888,108 @@
     location.href = './';
   });
 
+  // ---- Legal assistant (trial, admin only) ----------------------------------
+
+  const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4/build/pdf.min.mjs';
+  let pdfjsLib = null;
+
+  async function loadPdfJs() {
+    if (!pdfjsLib) {
+      pdfjsLib = await import(PDFJS_URL);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_URL.replace('pdf.min.mjs', 'pdf.worker.min.mjs');
+    }
+    return pdfjsLib;
+  }
+
+  // Split a page's text into pieces of about 1200 characters, cutting at a space when possible.
+  function chunkText(text, size = 1200) {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    const out = [];
+    let start = 0;
+    while (start < clean.length) {
+      let end = Math.min(start + size, clean.length);
+      if (end < clean.length) {
+        const space = clean.lastIndexOf(' ', end);
+        if (space > start + size / 2) end = space;
+      }
+      out.push(clean.slice(start, end).trim());
+      start = end;
+    }
+    return out.filter(Boolean);
+  }
+
+  async function indexLegalTexts() {
+    const btn = $('#legal-index');
+    const status = $('#legal-index-status');
+    const docs = state.docs.filter((d) => d.group_key === 'legal');
+    if (!docs.length) {
+      status.textContent = 'لا توجد نصوص قانونية مسجلة في جدول المستندات.';
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const pdfjs = await loadPdfJs();
+      const empty = [];
+      for (const [i, d] of docs.entries()) {
+        status.textContent = `جارٍ فهرسة ${i + 1} من ${docs.length}: ${d.title}…`;
+        const { data: signed, error: signError } = await sb.storage.from(BUCKET).createSignedUrl(d.storage_path, 600);
+        if (signError) throw signError;
+        const pdf = await pdfjs.getDocument(signed.signedUrl).promise;
+        const rows = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          chunkText(content.items.map((item) => item.str).join(' ')).forEach((piece) => {
+            rows.push({ document_id: d.id, page: p, content: piece });
+          });
+        }
+        if (!rows.length) empty.push(d.title);
+        // نحذف الفهرس القديم لهذا النص ثم نكتب الجديد، فلا تتكرر المقاطع عند إعادة الفهرسة.
+        const { error: delError } = await sb.from('legal_chunks').delete().eq('document_id', d.id);
+        if (delError) throw delError;
+        for (let k = 0; k < rows.length; k += 100) {
+          const { error: insError } = await sb.from('legal_chunks').insert(rows.slice(k, k + 100));
+          if (insError) throw insError;
+        }
+      }
+      status.textContent = empty.length
+        ? `تمت الفهرسة، لكن هذه الملفات لا تحتوي نصاً قابلاً للقراءة (ربما ممسوحة ضوئياً): ${empty.join('، ')}`
+        : 'تمت الفهرسة ✓';
+    } catch (err) {
+      status.textContent = friendly(err);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function askAssistant(event) {
+    event.preventDefault();
+    const question = $('#ask-q').value.trim();
+    const out = $('#ask-answer');
+    if (!question) return;
+    out.textContent = 'جارٍ البحث في النصوص…';
+    const { data, error } = await sb.functions.invoke('legal-assistant', { body: { question } });
+    if (error) {
+      out.textContent = 'تعذر الحصول على إجابة. تحقق من تفعيل الخدمة وأعد المحاولة.';
+      return;
+    }
+    const p = document.createElement('p');
+    p.textContent = data.answer;
+    out.replaceChildren(p);
+    if (data.sources && data.sources.length) {
+      const list = document.createElement('ul');
+      data.sources.forEach((s) => {
+        const li = document.createElement('li');
+        li.textContent = `${s.title} — ص ${s.page}`;
+        list.appendChild(li);
+      });
+      out.appendChild(list);
+    }
+  }
+
+  $('#legal-index').addEventListener('click', indexLegalTexts);
+  $('#ask-form').addEventListener('submit', askAssistant);
+
   // ---- Developer info (table site_settings, key developer_info) ----------
 
   const DEV_DEFAULT = 'أسامة السيمي طالب باحث مسلك القانون العام، مكناس';

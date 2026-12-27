@@ -5,6 +5,7 @@
   <meta name="theme-color" content="#123b35"><meta name="description" content="منصة دروس وملخصات واختبارات في المواد القانونية والسياسية بالمغرب"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="المواد الدراسية"><link rel="manifest" href="./manifest.json"><link rel="apple-touch-icon" href="./icon-192.png">
   <title>فضاء المراجعة والاستعداد</title><link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="supabase-config.js"></script>
+  <script src="version.js"></script>
   <script defer src="rich.js"></script>
 <script defer src="script.js"></script><script defer src="auth.js"></script><script defer src="pwa-register.js"></script>
 </head>
@@ -35,7 +36,7 @@
   <section class="layout hidden" id="materials-layout"><section><div id="lesson-grid" class="lesson-grid" aria-live="polite"></div><p id="empty-state" class="empty hidden">لا توجد نتائج مطابقة. جرّب كلمة أخرى.</p></section></section>
   <section class="quiz-panel" id="quiz-panel"><div><p class="eyebrow">اختبر فهمك</p><h2>اختبار سريع</h2><p>عشرون سؤالاً من محاور القانون الدستوري وعلم السياسة والقانون الضريبي.</p></div><button id="start-quiz" class="primary">ابدأ الاختبار ←</button></section>
   <section id="quiz-area" class="quiz-area hidden"></section>
-  <footer><p>منصة المراجعة الدراسية · المغرب</p></footer>
+  <footer><p>منصة المراجعة الدراسية · المغرب</p><p id="app-version" class="app-version"></p></footer>
 </main>
 <dialog id="subjects-dialog" class="subjects-dialog"><div class="dialog-head"><h2>اختر مادة دراسية</h2><button id="close-subjects" class="close" aria-label="إغلاق">×</button></div><p class="lead">الأعداد أدناه تتحدّث تلقائياً حسب عدد المحاور المتوفرة والمحفوظات الحالية.</p><div id="subjects-grid" class="subjects-grid"></div></dialog>
 
