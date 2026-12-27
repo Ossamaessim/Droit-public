@@ -436,7 +436,11 @@
   if (!hasStoredSession) {
     showSignedOut();
   } else {
+    // A saved session exists: show the app at once and let the session check below confirm it or fall back to the login form.
     say('جارٍ التحقق من الجلسة…');
+    document.body.classList.remove('is-checking');
+    document.body.classList.add('is-authed');
+    window.DPApp.setAuthed(true);
   }
   sb = window.supabase.createClient(cfg.url, cfg.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
