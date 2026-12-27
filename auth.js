@@ -527,11 +527,14 @@
   // Watchdog: if Supabase never answers the first session check, stop waiting
   // forever and offer a retry instead of leaving the card on "جارٍ التحقق من الجلسة".
   let sessionSeen = false;
+  // Mobile Safari may suspend a tab or take longer to initialize/refresh
+  // the persisted Supabase session on a slow connection. Eight seconds was
+  // too aggressive and produced a false timeout while the session was valid.
   const watchdog = setTimeout(() => {
     if (!sessionSeen && !recoveryPending) {
-      showRetry('تعذر التحقق من الجلسة خلال المهلة، تحقق من الاتصال ثم اضغط إعادة المحاولة.');
+      showRetry('استغرق التحقق من الجلسة وقتاً أطول من المعتاد. تحقق من الاتصال ثم اضغط إعادة المحاولة.');
     }
-  }, 8000);
+  }, 25000);
 
   sb.auth.onAuthStateChange((event, session) => {
     sessionSeen = true;
@@ -549,10 +552,17 @@
   retryBtn.addEventListener('click', async () => {
     retryBtn.disabled = true;
     say('جارٍ إعادة التحقق من حسابك…');
-    const { data: { session } } = await sb.auth.getSession();
-    retryBtn.disabled = false;
-    currentUser = null;
-    await handleSession(session);
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      currentUser = null;
+      await handleSession(data ? data.session : null);
+    } catch (e) {
+      console.warn('[Droit-public] session retry:', e && e.message ? e.message : e);
+      showRetry('تعذر الاتصال بخدمة الجلسات حالياً. تحقق من الإنترنت ثم أعد المحاولة.');
+    } finally {
+      retryBtn.disabled = false;
+    }
   });
 
   // ---- UI ------------------------------------------------------------------
