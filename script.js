@@ -82,7 +82,7 @@ async function toggleDocFavorite(id){
   renderLegalResults();
 }
 window.DPApp={
-  setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard();refreshNotebook()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML='';refreshNotebook()}},
+  setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard();refreshNotebook();refreshExamsList()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML='';refreshNotebook();refreshExamsList()}},
   setContent(c){lessons=c.lessons||[];quiz=c.quiz||[];documents=c.documents||[];render();updateResumeCard();renderFlashcard()},
   setLastLesson(id){lastLessonId=id||null;updateResumeCard()},
   loadProgress(done,savedIds){completed=new Set(done);saved=new Set(savedIds);render()},
@@ -107,3 +107,89 @@ async function refreshNotebook(){
   list.querySelectorAll('.notebook-item').forEach(b=>b.onclick=()=>{if(l_exists(b.dataset.lesson))openLesson(b.dataset.lesson)});
 }
 function l_exists(id){return lessons.some(x=>x.id===id)}
+
+// ---- Exams (QCM, timed) ----
+let examState=null,examTimer=null;
+function examErrorText(e){
+  const m=String((e&&(e.message||e.code))||'');
+  if(/not_approved/.test(m))return 'حسابك بانتظار التفعيل أو لا يملك صلاحية الوصول.';
+  if(/exam_not_found/.test(m))return 'هذا الامتحان غير متاح.';
+  if(/not_authenticated/.test(m))return 'انتهت الجلسة. أعد تسجيل الدخول.';
+  if(/attempt_not_open/.test(m))return 'هذه المحاولة مغلقة. افتح الامتحان من جديد.';
+  if(/Failed to fetch|network/i.test(m))return 'تعذر الاتصال بالخادم.';
+  return 'تعذر تنفيذ العملية'+(e&&e.code?' ('+e.code+')':'')+'.';
+}
+async function refreshExamsList(){
+  const box=$('#student-exams'),list=$('#exams-list'),status=$('#exams-status');
+  if(!box||!list||!status)return;
+  if(!authed||!window.DPSync||!window.DPSync.loadExams){box.classList.add('hidden');list.innerHTML='';return}
+  box.classList.remove('hidden');
+  const exams=await window.DPSync.loadExams();
+  if(exams===null){status.textContent='تعذر تحميل الامتحانات.';list.innerHTML='';return}
+  if(!exams.length){status.textContent='لا توجد امتحانات منشورة بعد.';list.innerHTML='';return}
+  status.textContent=exams.length+' امتحان';
+  list.innerHTML=exams.map(x=>`<li><button type="button" class="notebook-item" data-exam="${esc2(x.id)}"><strong>${esc2(x.title)}</strong><span>${x.duration_minutes} دقيقة${x.description?' · '+esc2(x.description):''}</span></button></li>`).join('');
+  list.querySelectorAll('[data-exam]').forEach(b=>b.onclick=()=>openExam(b.dataset.exam));
+}
+async function openExam(id){
+  const dlg=$('#exam-dialog'),form=$('#exam-form'),status=$('#exam-status'),result=$('#exam-result'),submitBtn=$('#exam-submit');
+  stopExamTimer();
+  examState=null;
+  result.innerHTML='';form.innerHTML='';status.textContent='جارٍ تحضير الامتحان…';
+  $('#exam-timer').textContent='';submitBtn.disabled=true;submitBtn.classList.remove('hidden');
+  dlg.showModal();
+  const r=await window.DPSync.startExam(id);
+  if(r.error){status.textContent=examErrorText(r.error);return}
+  const d=r.data||{};
+  const questions=d.questions||[];
+  examState={attemptId:d.attempt_id,questions,deadline:new Date(d.started_at).getTime()+Number(d.duration_minutes)*60000,submitting:false};
+  $('#exam-title').textContent=d.title||'الامتحان';
+  form.innerHTML=questions.length?questions.map((q,i)=>`<fieldset class="exam-q"><legend>${i+1}. ${esc2(q.question)}</legend>${q.options.map((o,j)=>`<label class="exam-option"><input type="radio" name="q_${esc2(q.id)}" value="${j}"> ${esc2(o)}</label>`).join('')}</fieldset>`).join(''):'<p class="muted">لا توجد أسئلة في هذا الامتحان.</p>';
+  status.textContent='';
+  submitBtn.disabled=false;
+  tickExamTimer();
+  examTimer=setInterval(tickExamTimer,1000);
+}
+function stopExamTimer(){if(examTimer){clearInterval(examTimer);examTimer=null}}
+function tickExamTimer(){
+  if(!examState)return;
+  const left=Math.max(0,Math.floor((examState.deadline-Date.now())/1000));
+  $('#exam-timer').textContent='الوقت المتبقي: '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+  if(left<=0){stopExamTimer();submitExam(true)}
+}
+async function submitExam(auto){
+  if(!examState||examState.submitting)return;
+  examState.submitting=true;
+  const status=$('#exam-status'),submitBtn=$('#exam-submit'),form=$('#exam-form'),result=$('#exam-result');
+  submitBtn.disabled=true;
+  status.textContent=auto?'انتهى الوقت، جارٍ تسليم إجاباتك…':'جارٍ التسليم…';
+  const answers=examState.questions.map(q=>{const c=form.querySelector('input[name="q_'+q.id+'"]:checked');return {question_id:q.id,chosen:c?Number(c.value):null}});
+  const r=await window.DPSync.submitExam(examState.attemptId,answers);
+  if(r.error){status.textContent=examErrorText(r.error);examState.submitting=false;submitBtn.disabled=false;return}
+  const d=r.data||{};
+  stopExamTimer();
+  $('#exam-timer').textContent='';
+  submitBtn.classList.add('hidden');
+  form.querySelectorAll('input').forEach(i=>i.disabled=true);
+  if(d.error==='time_expired'){
+    status.textContent='انتهى وقت الامتحان قبل التسليم، ولم تُحسب هذه المحاولة.';
+    examState=null;
+    refreshExamsList();
+    return;
+  }
+  status.textContent='';
+  const byId=new Map((d.results||[]).map(x=>[x.question_id,x]));
+  const qs=examState.questions;
+  result.innerHTML='<h3>نتيجتك: '+Number(d.score||0)+' من '+Number(d.total||0)+'</h3>'+qs.map((q,i)=>{
+    const x=byId.get(q.id);
+    if(!x)return '';
+    const ok=x.chosen!==null&&x.chosen===x.correct;
+    const mine=x.chosen===null?'لم تُجب':(ok?'✓ إجابتك صحيحة':'✗ إجابتك: '+esc2(q.options[x.chosen]));
+    return `<section class="legal-document"><p><strong>${i+1}. ${esc2(q.question)}</strong></p><p>${mine}</p><p class="muted">الإجابة الصحيحة: ${esc2(q.options[x.correct])}</p>${x.explanation?`<p>${esc2(x.explanation)}</p>`:''}</section>`;
+  }).join('');
+  examState=null;
+  refreshExamsList();
+}
+$('#exam-submit').onclick=()=>submitExam(false);
+$('#close-exam').onclick=()=>{stopExamTimer();examState=null;$('#exam-dialog').close()};
+

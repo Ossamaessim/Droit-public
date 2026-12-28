@@ -72,14 +72,17 @@
   // ---- Data ----------------------------------------------------------------
 
   async function loadAll() {
-    const [p, pr, s, l, q, d, f] = await Promise.all([
+    const [p, pr, s, l, q, d, f, ex, eq, ek] = await Promise.all([
       sb.from('profiles').select('id, email, role, access, created_at, full_name, phone, academic_year, specialty').order('created_at', { ascending: false }),
       sb.from('user_progress').select('user_id, done, saved, updated_at'),
       sb.from('subjects').select('*').order('sort_order'),
       sb.from('lessons').select('*').order('sort_order'),
       sb.from('quiz_questions').select('*').order('sort_order'),
       sb.from('documents').select('*').order('sort_order'),
-      sb.storage.from(BUCKET).list('', { limit: 1000 })
+      sb.storage.from(BUCKET).list('', { limit: 1000 }),
+      sb.from('exams').select('*').order('sort_order'),
+      sb.from('exam_questions').select('*').order('sort_order'),
+      sb.from('exam_answer_keys').select('*')
     ]);
     const failed = [p, pr, s, l, q, d].find((r) => r.error);
     if (failed) throw failed.error;
@@ -98,6 +101,13 @@
     state.quiz = q.data;
     state.docs = d.data;
     state.filesOk = !f.error;
+
+    // Exams come from supabase-migration-v12-exams.sql. Without it, the rest of the panel still works.
+    state.exams = ex.error ? [] : ex.data;
+    state.examQuestions = eq.error ? [] : eq.data;
+    state.examKeys = {};
+    if (!ek.error) ek.data.forEach((k) => { state.examKeys[k.exam_question_id] = k; });
+    state.examsOk = !(ex.error || eq.error || ek.error);
     state.files = new Set(f.data ? f.data.map((x) => x.name) : []);
   }
 
@@ -115,6 +125,7 @@
     renderSubjects();
     renderLessons();
     renderQuiz();
+    renderExams();
     renderFiles();
   }
 
@@ -269,6 +280,98 @@
         </td></tr>`;
     }).join('');
     $('#table-quiz').innerHTML = head(['السؤال', 'المادة / الدرس', 'عدد الخيارات', 'الإجابة الصحيحة', 'الإجابات', 'الحالة', '']) + `<tbody>${rows || emptyRow(7)}</tbody>`;
+  }
+
+  function renderExams() {
+    const rows = state.exams.map((x) => {
+      const count = state.examQuestions.filter((q) => q.exam_id === x.id).length;
+      return `<tr>
+        <td>${esc(x.title)}</td>
+        <td>${esc(subjectLabel(x.subject_key) || '—')}</td>
+        <td>${x.duration_minutes} دقيقة</td>
+        <td>${count}</td>
+        <td>${x.published ? 'منشور' : 'مخفي'}</td>
+        <td class="actions">
+          <button class="secondary small" data-act="select-exam" data-id="${x.id}" type="button">الأسئلة</button>
+          <button class="secondary small" data-act="edit-exam" data-id="${x.id}" type="button">تعديل</button>
+          <button class="danger small" data-act="del-exam" data-id="${x.id}" type="button">حذف</button>
+        </td></tr>`;
+    }).join('');
+    $('#table-exams').innerHTML = head(['الامتحان', 'المادة', 'المدة', 'عدد الأسئلة', 'الحالة', '']) + `<tbody>${rows || emptyRow(6)}</tbody>`;
+    renderExamQuestions();
+  }
+
+  function renderExamQuestions() {
+    const exam = state.exams.find((x) => x.id === state.selectedExam);
+    $('#exam-questions-title').textContent = exam ? 'أسئلة: ' + exam.title : 'اختر امتحاناً لعرض أسئلته';
+    $('#new-exam-q').disabled = !exam;
+    const list = exam ? state.examQuestions.filter((q) => q.exam_id === exam.id) : [];
+    const rows = list.map((q, i) => {
+      const k = state.examKeys[q.id];
+      return `<tr>
+        <td>${i + 1}</td>
+        <td>${esc(q.question)}</td>
+        <td>${q.options.length}</td>
+        <td>${k ? (LETTERS[k.correct] || '—') : 'بلا مفتاح ⚠️'}</td>
+        <td class="actions">
+          <button class="secondary small" data-act="edit-exam-q" data-id="${q.id}" type="button">تعديل</button>
+          <button class="danger small" data-act="del-exam-q" data-id="${q.id}" type="button">حذف</button>
+        </td></tr>`;
+    }).join('');
+    $('#table-exam-questions').innerHTML = head(['#', 'السؤال', 'الخيارات', 'الصحيحة', '']) + `<tbody>${rows || emptyRow(5, 'لا توجد أسئلة في هذا الامتحان.')}</tbody>`;
+  }
+
+  const examFields = () => [
+    { name: 'title', label: 'عنوان الامتحان', required: true },
+    { name: 'subject_key', label: 'المادة', type: 'select', options: [{ value: '', label: '— بدون مادة —' }, ...state.subjects.map((s) => ({ value: s.key, label: s.label }))] },
+    { name: 'description', label: 'وصف مختصر', type: 'textarea', rows: 2 },
+    { name: 'duration_minutes', label: 'المدة بالدقائق (من 5 إلى 300)', type: 'number', required: true },
+    { name: 'sort_order', label: 'الترتيب', type: 'number' },
+    { name: 'published', label: 'منشور للطلبة', type: 'checkbox' }
+  ];
+
+  const examQFields = () => [
+    { name: 'question', label: 'نص السؤال', type: 'textarea', rows: 3, required: true },
+    { name: 'options', label: 'الخيارات (سطر لكل خيار، من 2 إلى 4)', type: 'textarea', rows: 4, required: true },
+    { name: 'correct', label: 'الإجابة الصحيحة', type: 'select', options: [{ value: 0, label: 'الخيار 1' }, { value: 1, label: 'الخيار 2' }, { value: 2, label: 'الخيار 3' }, { value: 3, label: 'الخيار 4' }] },
+    { name: 'explanation', label: 'شرح الإجابة (يظهر للطالب بعد التسليم)', type: 'textarea', rows: 2 },
+    { name: 'sort_order', label: 'الترتيب', type: 'number' }
+  ];
+
+  async function saveExam(data, existing) {
+    const duration = Number(data.duration_minutes);
+    if (!Number.isInteger(duration) || duration < 5 || duration > 300) throw new Error('المدة يجب أن تكون بين 5 و300 دقيقة.');
+    const title = String(data.title || '').trim();
+    if (!title) throw new Error('أدخل عنوان الامتحان.');
+    const row = {
+      title, subject_key: data.subject_key || '', description: String(data.description || '').trim(),
+      duration_minutes: duration, published: !!data.published, sort_order: Number(data.sort_order) || 0
+    };
+    const res = existing
+      ? await sb.from('exams').update(row).eq('id', existing.id)
+      : await sb.from('exams').insert(row);
+    if (res.error) throw res.error;
+  }
+
+  async function saveExamQuestion(data, existing) {
+    const question = String(data.question || '').trim();
+    if (!question) throw new Error('أدخل نص السؤال.');
+    const options = String(data.options || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    if (options.length < 2 || options.length > 4) throw new Error('أدخل من خيارين إلى أربعة خيارات.');
+    const correct = Number(data.correct);
+    if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) throw new Error('الإجابة الصحيحة يجب أن تشير إلى أحد الخيارات.');
+    const row = { exam_id: state.selectedExam, question, options, sort_order: Number(data.sort_order) || 0 };
+    let qid = existing ? existing.id : null;
+    if (existing) {
+      const r = await sb.from('exam_questions').update(row).eq('id', existing.id);
+      if (r.error) throw r.error;
+    } else {
+      const r = await sb.from('exam_questions').insert(row).select('id').single();
+      if (r.error) throw r.error;
+      qid = r.data.id;
+    }
+    const k = await sb.from('exam_answer_keys').upsert({ exam_question_id: qid, correct, explanation: String(data.explanation || '') });
+    if (k.error) throw k.error;
   }
 
   function renderFiles() {
@@ -818,6 +921,42 @@
         if (r.error) throw r.error;
         await refresh();
         return toast('تم حذف الدرس.');
+      }
+
+      if (act === 'new-exam') {
+        return openForm({ title: 'امتحان جديد', fields: examFields(), values: { duration_minutes: 60, published: false, sort_order: state.exams.length + 1, subject_key: '' }, onSave: (d) => saveExam(d, null) });
+      }
+      if (act === 'edit-exam') {
+        const x = state.exams.find((e) => e.id === id);
+        return openForm({ title: 'تعديل الامتحان', fields: examFields(), values: { ...x }, onSave: (d) => saveExam(d, x) });
+      }
+      if (act === 'del-exam') {
+        if (!confirm('هل تريد حذف هذا الامتحان نهائياً مع أسئلته ومحاولات الطلبة؟')) return;
+        const r = await sb.from('exams').delete().eq('id', id);
+        if (r.error) throw r.error;
+        if (state.selectedExam === id) state.selectedExam = null;
+        await refresh();
+        return toast('تم حذف الامتحان.');
+      }
+      if (act === 'select-exam') {
+        state.selectedExam = id;
+        return renderExamQuestions();
+      }
+      if (act === 'new-exam-q') {
+        const count = state.examQuestions.filter((x) => x.exam_id === state.selectedExam).length;
+        return openForm({ title: 'سؤال جديد', fields: examQFields(), values: { correct: 0, sort_order: count + 1, explanation: '' }, onSave: (d) => saveExamQuestion(d, null) });
+      }
+      if (act === 'edit-exam-q') {
+        const x = state.examQuestions.find((e) => String(e.id) === id);
+        const k = state.examKeys[id] || { correct: 0, explanation: '' };
+        return openForm({ title: 'تعديل السؤال', fields: examQFields(), values: { question: x.question, options: x.options.join('\n'), sort_order: x.sort_order, correct: k.correct, explanation: k.explanation }, onSave: (d) => saveExamQuestion(d, x) });
+      }
+      if (act === 'del-exam-q') {
+        if (!confirm('هل تريد حذف هذا السؤال؟')) return;
+        const r = await sb.from('exam_questions').delete().eq('id', id);
+        if (r.error) throw r.error;
+        await refresh();
+        return toast('تم حذف السؤال.');
       }
 
       if (act === 'new-quiz') {

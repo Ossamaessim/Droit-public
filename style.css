@@ -174,3 +174,9 @@ body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-r
 .legal-tools input[type=search]{border:1px solid var(--line,#dce5e0);border-radius:10px;padding:8px 12px}
 .legal-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .legal-filters select{border:1px solid var(--line,#dce5e0);border-radius:10px;padding:6px 10px;font:inherit;background:#fff}
+
+.student-exams{margin:1rem 0;padding:1rem;border:1px solid var(--line,#d9e2dc);border-radius:16px;background:var(--surface,#fff)}
+.exam-q{margin:12px 0;padding:10px 12px;border:1px solid var(--line,#dce5e0);border-radius:12px}
+.exam-q legend{font-weight:800;padding:0 4px}
+.exam-option{display:block;padding:6px 4px;cursor:pointer}
+.exam-option input{margin-left:6px}

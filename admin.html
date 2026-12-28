@@ -26,6 +26,7 @@
       <button class="admin-tab" data-tab="subjects" type="button">المواد</button>
       <button class="admin-tab" data-tab="lessons" type="button">الدروس</button>
       <button class="admin-tab" data-tab="quiz" type="button">الاختبار</button>
+      <button class="admin-tab" data-tab="exams" type="button">الامتحانات</button>
       <button class="admin-tab" data-tab="files" type="button">ملفات PDF</button>
       <button class="admin-tab" data-tab="developer" type="button">المطور</button>
       <button class="admin-tab" data-tab="assistant" type="button">المساعد القانوني</button>
@@ -60,6 +61,13 @@
         <button class="primary" data-act="new-quiz" type="button">+ سؤال جديد</button>
       </div>
       <div class="admin-table-wrap"><table class="admin-table" id="table-quiz"></table></div>
+    </section>
+
+    <section class="admin-panel hidden" id="panel-exams">
+      <div class="admin-toolbar"><button class="primary" data-act="new-exam" type="button">+ امتحان جديد</button></div>
+      <div class="admin-table-wrap"><table class="admin-table" id="table-exams"></table></div>
+      <div class="admin-toolbar" style="margin-top:18px"><strong id="exam-questions-title">اختر امتحاناً لعرض أسئلته</strong><button class="primary" data-act="new-exam-q" id="new-exam-q" type="button" disabled>+ سؤال</button></div>
+      <div class="admin-table-wrap"><table class="admin-table" id="table-exam-questions"></table></div>
     </section>
 
     <section class="admin-panel hidden" id="panel-files">

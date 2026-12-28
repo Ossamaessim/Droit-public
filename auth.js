@@ -315,6 +315,25 @@
     return !error;
   }
 
+  async function loadExams() {
+    const { data, error } = await sb.from('exams')
+      .select('id, title, subject_key, description, duration_minutes')
+      .eq('published', true).order('sort_order');
+    if (error) {
+      console.warn('[Droit-public] exams:', error.code || error.message);
+      return null;
+    }
+    return data || [];
+  }
+
+  async function startExam(examId) {
+    return sb.rpc('start_exam', { p_exam_id: examId });
+  }
+
+  async function submitExam(attemptId, answers) {
+    return sb.rpc('submit_exam', { p_attempt_id: attemptId, p_answers: answers });
+  }
+
   async function loadStudentProfile() {
     if (!currentUser) throw new Error('لا توجد جلسة دخول صالحة.');
     const { data, error } = await sb.from('profiles')
@@ -341,7 +360,7 @@
     return true;
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
+  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
 
   // ---- Session handling ----------------------------------------------------
 
