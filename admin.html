@@ -27,6 +27,7 @@
       <button class="admin-tab" data-tab="lessons" type="button">الدروس</button>
       <button class="admin-tab" data-tab="quiz" type="button">الاختبار</button>
       <button class="admin-tab" data-tab="exams" type="button">الامتحانات</button>
+      <button class="admin-tab" data-tab="forum" type="button">فضاء النقاش</button>
       <button class="admin-tab" data-tab="files" type="button">ملفات PDF</button>
       <button class="admin-tab" data-tab="developer" type="button">المطور</button>
       <button class="admin-tab" data-tab="assistant" type="button">المساعد القانوني</button>
@@ -68,6 +69,18 @@
       <div class="admin-table-wrap"><table class="admin-table" id="table-exams"></table></div>
       <div class="admin-toolbar" style="margin-top:18px"><strong id="exam-questions-title">اختر امتحاناً لعرض أسئلته</strong><button class="primary" data-act="new-exam-q" id="new-exam-q" type="button" disabled>+ سؤال</button></div>
       <div class="admin-table-wrap"><table class="admin-table" id="table-exam-questions"></table></div>
+    </section>
+
+    <section class="admin-panel hidden" id="panel-forum">
+      <div class="admin-toolbar"><button id="forum-refresh" type="button">تحديث</button><span class="muted" id="forum-admin-status" role="status"></span></div>
+      <h3>البلاغات</h3>
+      <div class="admin-table-wrap"><table class="admin-table" id="table-reports"></table></div>
+      <h3>الأسئلة</h3>
+      <div class="admin-table-wrap"><table class="admin-table" id="table-forum-questions"></table></div>
+      <h3>الأجوبة</h3>
+      <div class="admin-table-wrap"><table class="admin-table" id="table-forum-answers"></table></div>
+      <h3>سجل الإشراف</h3>
+      <div class="admin-table-wrap"><table class="admin-table" id="table-moderation-log"></table></div>
     </section>
 
     <section class="admin-panel hidden" id="panel-files">

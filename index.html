@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="supabase-config.js"></script>
   <script src="version.js"></script>
   <script defer src="rich.js"></script>
-<script defer src="script.js"></script><script defer src="auth.js"></script><script defer src="pwa-register.js"></script>
+<script defer src="script.js"></script><script defer src="auth.js"></script><script defer src="forum.js"></script><script defer src="pwa-register.js"></script>
 </head>
 <body class="is-checking">
 <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
@@ -34,6 +34,7 @@
   <section class="home-dashboard" id="home-dashboard"><aside class="side"><h2>خطة المراجعة</h2><p>ابدأ بالمفاهيم الأساسية، ثم انتقل إلى التحليل والنقاش، واختبر فهمك في نهاية كل محور.</p><div class="progress-track"><span id="progress-bar"></span></div><p class="muted" id="progress-label">أنجزت 0 من 21 محوراً</p><p class="muted sync-status" id="sync-status" role="status"></p>
 <div class="learning-resume" id="learning-resume"><p class="eyebrow">متابعة الدراسة</p><p id="last-lesson-label">لم تبدأ درساً بعد.</p><button id="resume-last-lesson" class="primary hidden" type="button">متابعة آخر درس ←</button></div>
 <div class="student-notebook hidden" id="student-notebook"><p class="eyebrow">دفتر ملاحظاتي</p><p class="muted" id="notebook-status" role="status"></p><ul class="notebook-list" id="notebook-list"></ul></div>
+<div class="student-notebook hidden" id="student-forum"><p class="eyebrow">فضاء النقاش</p><p class="muted">اطرح سؤالاً علمياً، أو ساهم في أجوبة زملائك.</p><button id="open-forum" class="primary" type="button">فتح فضاء النقاش</button></div>
 <div class="student-exams hidden" id="student-exams"><p class="eyebrow">الامتحانات</p><p class="muted" id="exams-status" role="status"></p><ul class="notebook-list" id="exams-list"></ul></div>
 <div class="flashcard-panel" id="flashcard-panel"><p class="eyebrow">مراجعة سريعة</p><h3 id="flashcard-front">بطاقة مراجعة من دروسك</h3><p id="flashcard-back" class="hidden"></p><div class="flashcard-actions"><button id="flashcard-reveal" class="secondary" type="button">إظهار الإجابة</button><button id="flashcard-next" class="text-button" type="button">بطاقة أخرى ←</button></div></div>
 <button id="reset-progress" class="text-button">إعادة ضبط التقدم</button><hr><h3>منهجية بحث أكاديمي</h3><ol><li><strong>اختيار الموضوع:</strong> تحديد موضوع واضح ودقيق، وضبط حدوده الزمنية والمكانية والموضوعية.</li><li><strong>صياغة الإشكالية:</strong> تحديد سؤال مركزي يعكس مشكلة علمية قابلة للتحليل، مع أسئلة فرعية عند الحاجة.</li><li><strong>مراجعة الأدبيات:</strong> جمع الدراسات السابقة والنصوص القانونية والمراجع العلمية، وتصنيفها ونقدها.</li><li><strong>تحديد المنهج:</strong> اختيار المنهج المناسب لطبيعة الموضوع، مثل المنهج الوصفي أو التحليلي أو المقارن، وبيان أدوات الاشتغال.</li><li><strong>بناء التصميم:</strong> وضع خطة منسجمة تجيب عن الإشكالية، مع توازن المحاور وتسلسل الأفكار.</li><li><strong>التحليل والاستدلال:</strong> توثيق المعطيات والإحالات، والتمييز بين الاقتباس والرأي الشخصي، ومناقشة النتائج بحجج علمية.</li><li><strong>الخاتمة والنتائج:</strong> عرض أهم النتائج والإجابة عن الإشكالية وبيان حدود البحث وآفاقه.</li></ol></aside></section>
@@ -46,6 +47,39 @@
 <dialog id="subjects-dialog" class="subjects-dialog"><div class="dialog-head"><h2>اختر مادة دراسية</h2><button id="close-subjects" class="close" aria-label="إغلاق">×</button></div><p class="lead">الأعداد أدناه تتحدّث تلقائياً حسب عدد المحاور المتوفرة والمحفوظات الحالية.</p><div id="subjects-grid" class="subjects-grid"></div></dialog>
 
 <dialog id="exam-dialog" class="legal-dialog"><div class="dialog-head"><h2 id="exam-title">الامتحان</h2><button id="close-exam" class="close" type="button" aria-label="إغلاق">×</button></div><p class="muted" id="exam-timer" role="timer"></p><form id="exam-form" class="exam-form"></form><p id="exam-status" class="muted" role="status"></p><div class="dialog-actions"><button id="exam-submit" class="primary" type="button" disabled>تسليم الامتحان</button></div><div id="exam-result"></div></dialog>
+<dialog id="forum-dialog" class="legal-dialog"><div class="dialog-head"><h2>فضاء النقاش الأكاديمي</h2><button id="close-forum" class="close" type="button" aria-label="إغلاق">×</button></div>
+<p class="lead">نقاش علمي بين الطلبة المفعّلين. احترم زملاءك، ولا تنشر بيانات شخصية، وأبلغ عن أي محتوى غير لائق.</p>
+<div id="forum-list-view">
+  <div class="legal-filters"><select id="forum-filter" aria-label="المادة"></select></div>
+  <p class="muted" id="forum-list-status" role="status"></p>
+  <ul class="notebook-list" id="forum-list"></ul>
+  <form id="forum-ask" class="exam-form">
+    <h3>اطرح سؤالاً</h3>
+    <p class="muted" id="forum-ask-hint"></p>
+    <input id="forum-ask-title" type="text" maxlength="200" placeholder="عنوان السؤال" required>
+    <textarea id="forum-ask-body" maxlength="4000" rows="4" placeholder="اشرح سؤالك بوضوح" required></textarea>
+    <button id="forum-ask-submit" class="primary" type="submit">نشر السؤال</button>
+    <p class="muted" id="forum-ask-status" role="status"></p>
+  </form>
+</div>
+<div id="forum-detail-view" class="hidden">
+  <button id="forum-back" class="link-button" type="button">← العودة إلى الأسئلة</button>
+  <p class="eyebrow" id="forum-detail-subject"></p>
+  <h3 id="forum-detail-title"></h3>
+  <p class="muted" id="forum-detail-meta"></p>
+  <p class="forum-text" id="forum-detail-body"></p>
+  <div id="forum-detail-report"></div>
+  <p class="muted" id="forum-detail-status" role="status"></p>
+  <h4>الأجوبة</h4>
+  <p class="muted" id="forum-answers-status" role="status"></p>
+  <ul class="notebook-list" id="forum-answers"></ul>
+  <form id="forum-answer-form" class="exam-form">
+    <textarea id="forum-answer-body" maxlength="4000" rows="3" placeholder="اكتب جوابك" required></textarea>
+    <button id="forum-answer-submit" class="primary" type="submit">نشر الجواب</button>
+    <p class="muted" id="forum-answer-status" role="status"></p>
+  </form>
+</div>
+</dialog>
 <dialog id="legal-dialog" class="legal-dialog"><div class="dialog-head"><h2>النصوص القانونية</h2><button id="close-legal" class="close" aria-label="إغلاق">×</button></div><p class="lead">النصوص الأصلية المرفقة، مع إمكانية فتحها أو تصفحها مباشرة للمراجعة.</p><div id="legal-list"></div></dialog><dialog id="guide-dialog" class="legal-dialog"><div class="dialog-head"><h2>دليل تبسيط المساطر</h2><button id="close-guide" class="close" aria-label="إغلاق">×</button></div><p class="lead">مطوية تعريفية حول القانون 55.19 ونطاقه ومبادئه وآليات تبسيط المساطر.</p><div id="guide-list"></div></dialog>
 <dialog id="developer-dialog" class="developer-dialog"><div class="dialog-head"><h2>المطور</h2><button id="close-developer" class="close" aria-label="إغلاق">×</button></div><section class="developer-info" id="developer-info"><p>أسامة السيمي طالب باحث مسلك القانون العام، مكناس</p></section></dialog>
 <dialog id="lesson-dialog"><div class="dialog-head"><span id="dialog-category" class="tag"></span><button id="close-dialog" class="close" aria-label="إغلاق">×</button></div><h2 id="dialog-title"></h2><p id="dialog-desc" class="lead"></p><div id="dialog-content" class="lesson-content"></div>

@@ -1032,6 +1032,126 @@
     }
   });
 
+  // ---- Forum moderation (reports, questions, answers, log) -----------------
+  // الحماية الفعلية في قاعدة البيانات: المدير فقط يغيّر الحالة ويقرأ السجل.
+
+  const forum = { reports: [], questions: [], answers: [], log: [], adminId: null };
+  const FORUM_STATUS = { published: 'منشور', hidden: 'مخفي', open: 'مفتوح', resolved: 'تمت المعالجة', dismissed: 'مرفوض' };
+  const FORUM_ACTION = { hide: 'إخفاء', restore: 'استعادة', delete: 'حذف', resolve: 'معالجة البلاغ', dismiss: 'رفض البلاغ' };
+  const emailOf = (id) => ((state.profiles || []).find((p) => p.id === id) || {}).email || '—';
+  const excerpt = (text, n) => { const t = String(text || '').trim(); return esc(t.slice(0, n)) + (t.length > n ? '…' : ''); };
+  const findContent = (type, id) => (type === 'question' ? forum.questions : forum.answers).find((x) => x.id === id);
+  const forumBtn = (act, label, type, id, reportId, danger) =>
+    `<button type="button" data-forum-action="${act}" data-type="${type}" data-id="${id}" data-report="${reportId || ''}"${danger ? ' class="danger"' : ''}>${label}</button>`;
+
+  async function loadForum() {
+    const status = $('#forum-admin-status');
+    status.textContent = 'جارٍ التحميل…';
+    const { data: { session } } = await sb.auth.getSession();
+    forum.adminId = session && session.user ? session.user.id : null;
+    const [r, q, a, l] = await Promise.all([
+      sb.from('content_reports').select('id, reporter_id, target_type, target_id, reason, status, created_at').order('created_at', { ascending: false }).limit(300),
+      sb.from('academic_questions').select('id, user_id, subject_key, title, body, status, created_at').order('created_at', { ascending: false }).limit(300),
+      sb.from('academic_answers').select('id, question_id, user_id, body, status, created_at').order('created_at', { ascending: false }).limit(300),
+      sb.from('moderation_log').select('id, admin_id, action, target_type, target_id, created_at').order('created_at', { ascending: false }).limit(100)
+    ]);
+    const failed = [r, q, a, l].find((x) => x.error);
+    if (failed) { status.textContent = friendly(failed.error); return; }
+    forum.reports = r.data || [];
+    forum.questions = q.data || [];
+    forum.answers = a.data || [];
+    forum.log = l.data || [];
+    status.textContent = forum.reports.filter((x) => x.status === 'open').length + ' بلاغ مفتوح';
+    renderForum();
+  }
+
+  function renderForum() {
+    const empty = (cols, text) => `<tbody><tr><td colspan="${cols}" class="muted">${text}</td></tr></tbody>`;
+
+    const reportRows = forum.reports.map((rep) => {
+      const c = findContent(rep.target_type, rep.target_id);
+      const text = c ? (rep.target_type === 'question' ? excerpt(c.title, 80) : excerpt(c.body, 80)) : '<span class="muted">محتوى محذوف</span>';
+      const isOpen = rep.status === 'open';
+      const acts = [
+        c ? (c.status === 'hidden' ? forumBtn('restore', 'استعادة المحتوى', rep.target_type, rep.target_id) : forumBtn('hide', 'إخفاء المحتوى', rep.target_type, rep.target_id)) : '',
+        isOpen ? forumBtn('resolve', 'معالجة البلاغ', rep.target_type, rep.target_id, rep.id) + forumBtn('dismiss', 'رفض البلاغ', rep.target_type, rep.target_id, rep.id) : '',
+        c ? forumBtn('delete', 'حذف', rep.target_type, rep.target_id, rep.id, true) : ''
+      ].filter(Boolean).join(' ');
+      return `<tr>
+        <td>${fmtDate(rep.created_at)}</td>
+        <td>${rep.target_type === 'question' ? 'سؤال' : 'جواب'}</td>
+        <td>${text}</td>
+        <td>${excerpt(rep.reason, 120) || '—'}</td>
+        <td>${esc(emailOf(rep.reporter_id))}</td>
+        <td>${FORUM_STATUS[rep.status] || rep.status}</td>
+        <td class="row-actions">${acts}</td>
+      </tr>`;
+    }).join('');
+    $('#table-reports').innerHTML = `<thead><tr><th>التاريخ</th><th>النوع</th><th>المحتوى</th><th>السبب</th><th>المُبلِّغ</th><th>الحالة</th><th>إجراءات</th></tr></thead>` +
+      (reportRows ? `<tbody>${reportRows}</tbody>` : empty(7, 'لا توجد بلاغات'));
+
+    const qRows = forum.questions.map((q) => `<tr>
+        <td>${fmtDate(q.created_at)}</td>
+        <td>${esc(subjectLabel(q.subject_key) || '—')}</td>
+        <td>${excerpt(q.title, 80)}</td>
+        <td>${esc(emailOf(q.user_id))}</td>
+        <td>${FORUM_STATUS[q.status] || q.status}</td>
+        <td class="row-actions">${q.status === 'hidden' ? forumBtn('restore', 'استعادة', 'question', q.id) : forumBtn('hide', 'إخفاء', 'question', q.id)} ${forumBtn('delete', 'حذف', 'question', q.id, '', true)}</td>
+      </tr>`).join('');
+    $('#table-forum-questions').innerHTML = `<thead><tr><th>التاريخ</th><th>المادة</th><th>العنوان</th><th>المؤلف</th><th>الحالة</th><th>إجراءات</th></tr></thead>` +
+      (qRows ? `<tbody>${qRows}</tbody>` : empty(6, 'لا توجد أسئلة'));
+
+    const aRows = forum.answers.map((a) => {
+      const parent = forum.questions.find((q) => q.id === a.question_id);
+      return `<tr>
+        <td>${fmtDate(a.created_at)}</td>
+        <td>${parent ? excerpt(parent.title, 60) : '<span class="muted">سؤال محذوف</span>'}</td>
+        <td>${excerpt(a.body, 100)}</td>
+        <td>${esc(emailOf(a.user_id))}</td>
+        <td>${FORUM_STATUS[a.status] || a.status}</td>
+        <td class="row-actions">${a.status === 'hidden' ? forumBtn('restore', 'استعادة', 'answer', a.id) : forumBtn('hide', 'إخفاء', 'answer', a.id)} ${forumBtn('delete', 'حذف', 'answer', a.id, '', true)}</td>
+      </tr>`;
+    }).join('');
+    $('#table-forum-answers').innerHTML = `<thead><tr><th>التاريخ</th><th>السؤال</th><th>الجواب</th><th>المؤلف</th><th>الحالة</th><th>إجراءات</th></tr></thead>` +
+      (aRows ? `<tbody>${aRows}</tbody>` : empty(6, 'لا توجد أجوبة'));
+
+    const lRows = forum.log.map((x) => `<tr>
+        <td>${fmtDate(x.created_at)}</td>
+        <td>${FORUM_ACTION[x.action] || esc(x.action)}</td>
+        <td>${x.target_type === 'question' ? 'سؤال' : 'جواب'}</td>
+        <td>${esc(String(x.target_id || '').slice(0, 8))}</td>
+        <td>${esc(emailOf(x.admin_id))}</td>
+      </tr>`).join('');
+    $('#table-moderation-log').innerHTML = `<thead><tr><th>التاريخ</th><th>الإجراء</th><th>النوع</th><th>المعرّف</th><th>المدير</th></tr></thead>` +
+      (lRows ? `<tbody>${lRows}</tbody>` : empty(5, 'السجل فارغ'));
+  }
+
+  async function forumAction(action, type, id, reportId) {
+    if (!forum.adminId) { toast('تعذر التحقق من حساب المدير. أعد تسجيل الدخول.', true); return; }
+    if (action === 'delete' && !window.confirm('حذف هذا المحتوى نهائياً؟ لا يمكن التراجع عن ذلك.')) return;
+    const table = type === 'question' ? 'academic_questions' : 'academic_answers';
+    let res;
+    if (action === 'hide' || action === 'restore') {
+      res = await sb.from(table).update({ status: action === 'hide' ? 'hidden' : 'published' }).eq('id', id);
+    } else if (action === 'delete') {
+      res = await sb.from(table).delete().eq('id', id);
+    } else {
+      res = await sb.from('content_reports').update({ status: action === 'resolve' ? 'resolved' : 'dismissed' }).eq('id', reportId);
+    }
+    if (res.error) { toast(friendly(res.error), true); return; }
+
+    // عند حذف سؤال تُغلق البلاغات المفتوحة عنه وعن أجوبته
+    if (action === 'delete') {
+      const ids = [id, ...(type === 'question' ? forum.answers.filter((a) => a.question_id === id).map((a) => a.id) : [])];
+      await sb.from('content_reports').update({ status: 'resolved' }).in('target_id', ids).eq('status', 'open');
+    }
+
+    const log = await sb.from('moderation_log').insert({ admin_id: forum.adminId, action, target_type: type, target_id: id, note: '' });
+    if (log.error) toast('تم التنفيذ، لكن تعذر تسجيله في السجل: ' + friendly(log.error), true);
+    else toast('تم: ' + FORUM_ACTION[action]);
+    await loadForum();
+  }
+
   // ---- Boot ----------------------------------------------------------------
 
   $$('.admin-tab').forEach((tab) => {
@@ -1039,7 +1159,13 @@
       $$('.admin-tab').forEach((t) => t.classList.toggle('active', t === tab));
       $$('.admin-panel').forEach((p) => p.classList.add('hidden'));
       $('#panel-' + tab.dataset.tab).classList.remove('hidden');
+      if (tab.dataset.tab === 'forum') loadForum();
     });
+  });
+  $('#forum-refresh').addEventListener('click', loadForum);
+  $('#panel-forum').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-forum-action]');
+    if (b) forumAction(b.dataset.forumAction, b.dataset.type, b.dataset.id, b.dataset.report);
   });
   $('#search-users').addEventListener('input', renderUsers);
   $('#search-subjects').addEventListener('input', renderSubjects);

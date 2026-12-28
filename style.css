@@ -180,3 +180,11 @@ body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-r
 .exam-q legend{font-weight:800;padding:0 4px}
 .exam-option{display:block;padding:6px 4px;cursor:pointer}
 .exam-option input{margin-left:6px}
+
+/* ---- فضاء النقاش (v1.6.5) ---- */
+.forum-text { white-space: pre-wrap; line-height: 1.8; }
+.link-button { background: none; border: 0; padding: 4px 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.link-button:disabled { opacity: .55; text-decoration: none; cursor: default; }
+.forum-answer { border-bottom: 1px solid rgba(127,127,127,.25); padding: 10px 0; }
+#forum-dialog textarea, #forum-dialog input[type="text"] { width: 100%; box-sizing: border-box; }
+#panel-forum .row-actions button { margin: 2px; }

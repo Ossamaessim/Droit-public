@@ -360,7 +360,77 @@
     return true;
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError };
+  // رسالة مفهومة بالعربية بدل الرموز التقنية (تُستعمل في الملف الدراسي والملاحظات والامتحانات)
+  function friendlyDbError(e) {
+    const code = String((e && e.code) || '');
+    const text = String((e && (e.message || e.details)) || '');
+    if (code === '42501' || /permission denied|row-level security|profile_sensitive_fields_forbidden|privileged/i.test(text)) {
+      return 'ليست لديك صلاحية لحفظ هذه البيانات. أعد تسجيل الدخول، وإن استمرت المشكلة تواصل مع المدير.';
+    }
+    if (code === 'PGRST205' || code === '42P01' || /could not find the table|does not exist/i.test(text)) {
+      return 'هذه الميزة تحتاج تحديثاً في قاعدة البيانات. تواصل مع المدير.';
+    }
+    if (code === '42703' || /column .* does not exist/i.test(text)) {
+      return 'قاعدة البيانات لا تحتوي على الحقل المطلوب بعد. تواصل مع المدير.';
+    }
+    if (/failed to fetch|networkerror|load failed/i.test(text)) {
+      return 'تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.';
+    }
+    return 'تعذر تنفيذ العملية. أعد المحاولة، وإن استمرت المشكلة تواصل مع المدير.';
+  }
+  window.DPErr = { text: friendlyDbError };
+
+  // ---- Academic forum (questions, answers, reports). RLS يفرض كل القيود. ----
+  const FORUM_NEED_LOGIN = { message: 'not_authenticated' };
+  async function forumListQuestions(subjectKey) {
+    if (!currentUser) return { error: FORUM_NEED_LOGIN };
+    let query = sb.from('academic_questions')
+      .select('id, user_id, subject_key, title, body, status, created_at')
+      .order('created_at', { ascending: false }).limit(60);
+    if (subjectKey) query = query.eq('subject_key', subjectKey);
+    const { data, error } = await query;
+    if (error) console.warn('[Droit-public] forum questions:', error.code || error.message);
+    return { data: data || null, error: error || null };
+  }
+  async function forumListAnswers(questionId) {
+    if (!currentUser) return { error: FORUM_NEED_LOGIN };
+    const { data, error } = await sb.from('academic_answers')
+      .select('id, user_id, body, status, created_at')
+      .eq('question_id', questionId).order('created_at', { ascending: true });
+    if (error) console.warn('[Droit-public] forum answers:', error.code || error.message);
+    return { data: data || null, error: error || null };
+  }
+  async function forumCreateQuestion(subjectKey, title, body) {
+    if (!currentUser) return { error: FORUM_NEED_LOGIN };
+    const { error } = await sb.from('academic_questions').insert({
+      user_id: currentUser.id, subject_key: subjectKey || '', title, body
+    });
+    return { error: error || null };
+  }
+  async function forumCreateAnswer(questionId, body) {
+    if (!currentUser) return { error: FORUM_NEED_LOGIN };
+    const { error } = await sb.from('academic_answers').insert({
+      question_id: questionId, user_id: currentUser.id, body
+    });
+    return { error: error || null };
+  }
+  async function forumReport(targetType, targetId, reason) {
+    if (!currentUser) return { error: FORUM_NEED_LOGIN };
+    const { error } = await sb.from('content_reports').insert({
+      reporter_id: currentUser.id, target_type: targetType, target_id: targetId, reason: reason || ''
+    });
+    // 23505 = سبق أن أبلغ هذا الطالب عن هذا المحتوى؛ ليس خطأ للمستخدم.
+    if (error && error.code === '23505') return { error: null, duplicate: true };
+    return { error: error || null };
+  }
+  async function forumMyReports() {
+    if (!currentUser) return { data: [] };
+    const { data, error } = await sb.from('content_reports')
+      .select('target_type, target_id').eq('reporter_id', currentUser.id);
+    return { data: data || [], error: error || null };
+  }
+
+  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
 
   // ---- Session handling ----------------------------------------------------
 
@@ -882,7 +952,7 @@
       $('#student-specialty').value = p.specialty || '';
       profileStatus.textContent = 'يمكنك تحديث معلوماتك في أي وقت.';
     } catch (e) {
-      profileStatus.textContent = 'تعذر تحميل الملف الدراسي: ' + ((e && (e.code || e.message)) || 'خطأ غير معروف');
+      profileStatus.textContent = friendlyDbError(e);
     }
   });
   $('#student-profile-close')?.addEventListener('click', () => profileDialog?.close());
@@ -901,7 +971,7 @@
       profileStatus.textContent = 'تم حفظ معلوماتك بنجاح في حسابك ✓';
     } catch (e) {
       console.error('[Droit-public] student profile save:', e);
-      profileStatus.textContent = 'تعذر الحفظ: ' + ((e && (e.code || e.message)) || 'تحقق من تنفيذ migration-v10 في Supabase.');
+      profileStatus.textContent = friendlyDbError(e);
     } finally {
       button.disabled = false;
     }
