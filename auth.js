@@ -471,7 +471,7 @@
     if (failed) throw failed.error;
 
     applyDeveloperInfo();
-    window.DPApp.setContent({
+    const content = {
       subjects: subjects.data,
       lessons: lessons.data.map((r) => ({
         id: r.id, cat: r.subject_key, icon: r.icon, title: r.title, desc: r.description,
@@ -480,7 +480,30 @@
       })),
       quiz: quiz.data.map((r) => ({ id: r.id == null ? null : r.id, q: r.question, a: r.options, correct: r.correct, why: r.explanation, lesson: r.lesson_id || null })),
       documents: docs.data.map((d) => ({ ...d, lesson_id: d.lesson_id || null }))
-    });
+    };
+    window.DPApp.setContent(content);
+    cacheForOffline(content);
+  }
+
+  // Keeps a copy of the content on this device for reading without internet (only for the signed-in student).
+  // Lesson images are saved too. Failures here never block the online experience.
+  async function cacheForOffline(content) {
+    if (!currentUser || !window.DPOffline) return;
+    const uid = currentUser.id;
+    try {
+      await window.DPOffline.saveContent(uid, content);
+      const paths = [];
+      if (window.DPRich) {
+        content.lessons.forEach((l) => { if (l.bodyHtml) paths.push(...window.DPRich.imagePaths(l.bodyHtml)); });
+      }
+      const unique = [...new Set(paths)];
+      if (unique.length) {
+        const urls = await getSignedUrls(unique, 'lesson-images');
+        await window.DPOffline.saveImages(uid, urls);
+      }
+    } catch (e) {
+      console.warn('[Droit-public] offline cache:', e);
+    }
   }
 
   // Developer info is edited by the admin in the site_settings table. The text in index.html stays as the fallback.
@@ -608,6 +631,24 @@
     return at > 0 && Date.now() - at < 60 * 60 * 1000;
   }
 
+  // Offline mode: the student sees the copy saved on this device (no network needed).
+  // Profile checks and progress need the server, so they are skipped until the connection returns.
+  async function enterOffline(user) {
+    const content = await window.DPOffline.loadContent(user.id);
+    if (!content) return false;
+    adminLink.classList.add('hidden');
+    authCard.classList.remove('is-blocked');
+    retryBtn.classList.add('hidden');
+    logoutBtn.classList.remove('hidden');
+    logoutBtn.title = user.email || '';
+    window.DPApp.setContent(content);
+    window.DPApp.setAuthed(true);
+    say('أنت دون اتصال: تعرض الواجهة المحتوى المحفوظ على هذا الجهاز فقط.');
+    document.body.classList.remove('is-checking');
+    document.body.classList.add('is-authed');
+    return true;
+  }
+
   async function handleSession(session) {
     if (!session) {
       showSignedOut(); // reached only for INITIAL_SESSION or SIGNED_OUT
@@ -622,11 +663,16 @@
     if (currentUser && currentUser.id === session.user.id) return; // token refresh, nothing to do
 
     currentUser = session.user;
+    // A different student on this browser: remove the previous student's offline copy.
+    if (window.DPOffline) window.DPOffline.keepOnly(currentUser.id).catch(() => {});
     let profile;
     try {
       profile = await fetchProfile(currentUser.id);
     } catch (e) {
       if (isTransientError(e)) {
+        if (window.DPOffline && await window.DPOffline.hasContent(currentUser.id).catch(() => false)) {
+          if (await enterOffline(currentUser).catch(() => false)) return;
+        }
         showRetry(profileErrorText(e));
         return;
       }
@@ -799,6 +845,8 @@
   // race while profile permissions and content are being loaded.
   sb.auth.onAuthStateChange((event, session) => {
     sessionSeen = true;
+    // A definite sign-out (button or expired session) removes the offline copy from this browser.
+    if (event === 'SIGNED_OUT' && window.DPOffline) window.DPOffline.wipeAll().catch(() => {});
     clearTimeout(watchdog);
     if (event === 'PASSWORD_RECOVERY') {
       recoveryPending = true;
@@ -933,6 +981,7 @@
     } catch (e) {
       await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     }
+    if (window.DPOffline) await window.DPOffline.wipeAll().catch(() => {});
     showSignedOut();
   }
 

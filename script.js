@@ -11,7 +11,7 @@ function updateResumeCard(){const lesson=lessons.find(x=>x.id===lastLessonId);co
 function renderFlashcard(){const front=$('#flashcard-front'),back=$('#flashcard-back'),reveal=$('#flashcard-reveal');if(!front||!back||!reveal)return;const cards=lessons.filter(x=>x.takeaway);if(!cards.length){front.textContent='ستظهر بطاقات المراجعة عند توفر الدروس.';back.classList.add('hidden');reveal.disabled=true;return}flashcardIndex%=cards.length;const lesson=cards[flashcardIndex];front.textContent='ما الخلاصة الأساسية لدرس: '+lesson.title+'؟';back.textContent=lesson.takeaway;back.classList.toggle('hidden',!flashcardRevealed);reveal.textContent=flashcardRevealed?'إخفاء الإجابة':'إظهار الإجابة';reveal.disabled=false}
 
 function toggleSaved(id){saved.has(id)?saved.delete(id):saved.add(id);saveSet('dp_saved',saved);render();renderSubjects();if(activeLesson===id)$('#save-lesson').textContent=saved.has(id)?'★ محفوظ للمراجعة':'☆ حفظ للمراجعة'}
-function openLesson(id){const l=lessons.find(x=>x.id===id);if(!l)return;activeLesson=id;lastLessonId=id;updateResumeCard();if(window.DPSync&&window.DPSync.saveLastLesson)window.DPSync.saveLastLesson(id);$('#dialog-category').textContent=categoryLabel(l.cat);$('#dialog-title').textContent=l.title;$('#dialog-desc').textContent=l.intro;const lessonHtml=l.bodyHtml&&window.DPRich?window.DPRich.sanitize(l.bodyHtml):(window.DPRich?window.DPRich.legacyToHtml(l):'');const lessonContent=$('#dialog-content');lessonContent.innerHTML=lessonHtml;if(l.bodyHtml&&window.DPRich&&window.DPSync){const imagePaths=window.DPRich.imagePaths(lessonHtml);if(imagePaths.length)window.DPSync.getSignedUrls(imagePaths,'lesson-images').then(urls=>{if(activeLesson===id)window.DPRich.resolveImages(lessonContent,urls)});}$('#mark-done').textContent=completed.has(id)?'إلغاء علامة تمت المراجعة':'تمت مراجعة هذا المحور ✓';$('#save-lesson').textContent=saved.has(id)?'★ محفوظ للمراجعة':'☆ حفظ للمراجعة';const note=$('#lesson-note'),noteStatus=$('#lesson-note-status');if(note){note.value='';note.disabled=true;noteStatus.textContent='جارٍ تحميل الملاحظات…';}$('#lesson-dialog').showModal();if(note&&window.DPSync&&window.DPSync.loadNote){window.DPSync.loadNote(id).then(value=>{if(activeLesson===id){note.value=value||'';note.disabled=false;noteStatus.textContent=value===null?'تعذر تحميل الملاحظات؛ تحقق من تحديث قاعدة البيانات والاتصال.':'ملاحظاتك محفوظة في حسابك.'}}).catch(()=>{note.disabled=false;noteStatus.textContent='تعذر تحميل الملاحظات.'})}else if(note){note.disabled=false;noteStatus.textContent='تحتاج هذه الميزة إلى تحديث قاعدة البيانات.'}}$('#close-dialog').onclick=()=>$('#lesson-dialog').close();
+function openLesson(id){const l=lessons.find(x=>x.id===id);if(!l)return;activeLesson=id;lastLessonId=id;updateResumeCard();if(window.DPSync&&window.DPSync.saveLastLesson)window.DPSync.saveLastLesson(id);$('#dialog-category').textContent=categoryLabel(l.cat);$('#dialog-title').textContent=l.title;$('#dialog-desc').textContent=l.intro;const lessonHtml=l.bodyHtml&&window.DPRich?window.DPRich.sanitize(l.bodyHtml):(window.DPRich?window.DPRich.legacyToHtml(l):'');const lessonContent=$('#dialog-content');lessonContent.innerHTML=lessonHtml;if(l.bodyHtml&&window.DPRich&&window.DPSync){const imagePaths=window.DPRich.imagePaths(lessonHtml);if(imagePaths.length)window.DPSync.getSignedUrls(imagePaths,'lesson-images').then(async urls=>{const missing=imagePaths.filter(p=>!urls[p]);if(missing.length&&window.DPOffline){const uid=window.DPSync.currentUserId();if(uid)Object.assign(urls,await window.DPOffline.objectUrls(uid,'img',missing).catch(()=>({})))}if(activeLesson===id)window.DPRich.resolveImages(lessonContent,urls)});}$('#mark-done').textContent=completed.has(id)?'إلغاء علامة تمت المراجعة':'تمت مراجعة هذا المحور ✓';$('#save-lesson').textContent=saved.has(id)?'★ محفوظ للمراجعة':'☆ حفظ للمراجعة';const note=$('#lesson-note'),noteStatus=$('#lesson-note-status');if(note){note.value='';note.disabled=true;noteStatus.textContent='جارٍ تحميل الملاحظات…';}$('#lesson-dialog').showModal();if(note&&window.DPSync&&window.DPSync.loadNote){window.DPSync.loadNote(id).then(value=>{if(activeLesson===id){note.value=value||'';note.disabled=false;noteStatus.textContent=value===null?'تعذر تحميل الملاحظات؛ تحقق من تحديث قاعدة البيانات والاتصال.':'ملاحظاتك محفوظة في حسابك.'}}).catch(()=>{note.disabled=false;noteStatus.textContent='تعذر تحميل الملاحظات.'})}else if(note){note.disabled=false;noteStatus.textContent='تحتاج هذه الميزة إلى تحديث قاعدة البيانات.'}}$('#close-dialog').onclick=()=>$('#lesson-dialog').close();
 $('#resume-last-lesson').onclick=()=>{if(lastLessonId)openLesson(lastLessonId)};
 $('#flashcard-reveal').onclick=()=>{flashcardRevealed=!flashcardRevealed;renderFlashcard()};
 $('#flashcard-next').onclick=()=>{flashcardIndex++;flashcardRevealed=false;renderFlashcard()};
@@ -34,6 +34,7 @@ const DOC_TYPES={constitution:'دستور',organique:'قانون تنظيمي',l
 let docFavorites=new Set();
 let legalFilter={q:'',category:'',type:'',onlyFav:false};
 let legalUrls=null;
+let offlineDocs=new Set();
 async function openLegal(){
   const list=$('#legal-list');
   const docs=documents.filter(d=>d.group_key==='legal'&&d.published!==false);
@@ -42,6 +43,10 @@ async function openLegal(){
   $('#legal-dialog').showModal();
   if(window.DPSync&&window.DPSync.loadFavoriteDocIds){docFavorites=new Set(await window.DPSync.loadFavoriteDocIds());}
   try{legalUrls=docs.length&&window.DPSync?await window.DPSync.getSignedUrls(docs.map(d=>d.storage_path),'pdfs'):{};}catch(e){legalUrls={};}
+  // بدون إنترنت الروابط الموقّعة لا تعمل: نستعمل النسخة المحفوظة على الجهاز إن وُجدت (الروابط الموقّعة تبقى الأولوية).
+  const uid=window.DPSync&&window.DPSync.currentUserId?window.DPSync.currentUserId():null;
+  offlineDocs=new Set();
+  if(uid&&window.DPOffline){try{const local=await window.DPOffline.objectUrls(uid,'doc',docs.map(d=>d.storage_path));legalUrls={...local,...legalUrls};offlineDocs=new Set(await window.DPOffline.savedDocPaths(uid));}catch(e){}}
   const cats=[...new Set(docs.map(d=>d.category).filter(Boolean))].sort();
   list.innerHTML=`<div class="legal-tools"><input id="legal-search" type="search" placeholder="ابحث بالعنوان أو رقم النص أو الموضوع" value="${esc2(legalFilter.q)}"><div class="legal-filters"><select id="legal-category" aria-label="المجال"><option value="">كل المجالات</option>${cats.map(c=>`<option value="${esc2(c)}" ${legalFilter.category===c?'selected':''}>${esc2(c)}</option>`).join('')}</select><select id="legal-type" aria-label="نوع النص"><option value="">كل الأنواع</option>${Object.entries(DOC_TYPES).map(([k,v])=>`<option value="${k}" ${legalFilter.type===k?'selected':''}>${v}</option>`).join('')}</select><label class="check"><input type="checkbox" id="legal-only-fav" ${legalFilter.onlyFav?'checked':''}> المفضلة فقط</label></div></div><div id="legal-results"></div>`;
   const readFilters=()=>{legalFilter={q:$('#legal-search').value.trim(),category:$('#legal-category').value,type:$('#legal-type').value,onlyFav:$('#legal-only-fav').checked};renderLegalResults()};
@@ -66,12 +71,26 @@ function renderLegalResults(){
     const meta=[DOC_TYPES[d.doc_type]||'',d.category,d.reference_number?'رقم: '+d.reference_number:'',d.issued_on?'صدر: '+d.issued_on:'',d.updated_on?'محيّن: '+d.updated_on:''].filter(Boolean).join(' · ');
     const actions=[
       `<a class="primary" href="${esc2(url)}" target="_blank" rel="noopener">فتح</a>`,
-      d.allow_download!==false?`<a class="secondary" href="${esc2(url)}" download>تحميل PDF</a>`:'',
+      d.allow_download!==false&&url?`<a class="secondary" href="${esc2(url)}" download>تحميل PDF</a>`:'',
+      d.allow_download!==false&&window.DPOffline?`<button type="button" class="secondary save-offline" data-path="${esc2(d.storage_path)}" data-doc-id="${esc2(d.id)}">${offlineDocs.has(d.storage_path)?'✓ محفوظة للقراءة بدون إنترنت':'حفظ للقراءة بدون إنترنت'}</button>`:'',
       d.source_url?`<a class="secondary" href="${esc2(d.source_url)}" target="_blank" rel="noopener">المصدر الرسمي</a>`:''
     ].join('');
     return `<section class="legal-document"><div class="card-top"><h3>${esc2(d.title)}</h3><button type="button" class="text-button fav-doc" data-doc="${esc2(d.id)}" aria-pressed="${fav}">${fav?'★ محفوظة':'☆ حفظ في المفضلة'}</button></div>${meta?`<p class="muted">${esc2(meta)}</p>`:''}<p>${esc2(d.description)}</p>${url?`<div class="legal-actions">${actions}</div><iframe title="${esc2(d.title)}" src="${esc2(url)}#toolbar=1&navpanes=0"></iframe>`:'<p>تعذر تحميل هذا الملف حالياً.</p>'}</section>`;
   }).join('');
   box.querySelectorAll('.fav-doc').forEach(b=>b.onclick=()=>toggleDocFavorite(b.dataset.doc));
+  box.querySelectorAll('.save-offline').forEach(b=>b.onclick=()=>saveDocOffline(b.dataset.path,b.dataset.docId));
+}
+// يحفظ وثيقة على الجهاز للقراءة بدون إنترنت (حد أقصى 10 وثائق لكل طالب).
+async function saveDocOffline(path,docId){
+  const uid=window.DPSync&&window.DPSync.currentUserId?window.DPSync.currentUserId():null;
+  const doc=documents.find(d=>d.id===docId);
+  if(!uid||!doc||!window.DPOffline){alert('تعذر الحفظ المحلي على هذا المتصفح.');return}
+  const url=legalUrls&&legalUrls[path];
+  try{
+    await window.DPOffline.saveDoc(uid,doc,url);
+    offlineDocs.add(path);
+    renderLegalResults();
+  }catch(e){alert(e.message||'تعذر حفظ الوثيقة.')}
 }
 async function toggleDocFavorite(id){
   if(!window.DPSync||!window.DPSync.setDocFavorite)return;
