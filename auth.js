@@ -1029,6 +1029,29 @@
   logoutBtn.addEventListener('click', signOutEverywhere);
 
   signoutBtn.addEventListener('click', signOutEverywhere);
+
+  // حذف الحساب: تأكيدان، ثم استدعاء الدالة delete_my_account، ثم تسجيل الخروج ومسح البيانات المحلية.
+  $('#delete-account-button')?.addEventListener('click', async () => {
+    const btn = $('#delete-account-button');
+    if (!window.confirm('سيُحذف حسابك نهائياً مع كل بياناته، ولا يمكن التراجع. هل تريد المتابعة؟')) return;
+    if (!window.confirm('تأكيد أخير: هل أنت متأكد من حذف حسابك؟')) return;
+    btn.disabled = true;
+    profileStatus.textContent = 'جارٍ حذف حسابك…';
+    try {
+      const { error } = await sb.rpc('delete_my_account');
+      if (error) throw error;
+    } catch (e) {
+      console.error('[Droit-public] delete account:', e);
+      profileStatus.textContent = friendlyDbError(e);
+      btn.disabled = false;
+      return;
+    }
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    if (window.DPOffline) await window.DPOffline.wipeAll().catch(() => {});
+    profileDialog?.close();
+    showSignedOut();
+    say('تم حذف حسابك نهائياً.', false);
+  });
   }
 
   // Boot: check each piece in order and report the first one that is missing.
