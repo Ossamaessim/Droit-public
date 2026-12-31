@@ -862,6 +862,11 @@
       ? await sb.from('documents').update(row).eq('id', existing.id)
       : await sb.from('documents').insert(row);
     if (res.error) throw res.error;
+    // ملف جديد لنص موجود: نحذف فهرسه القديم حتى يعاد بناؤه من الملف الجديد
+    if (existing && data.file) {
+      const cleared = await sb.from('legal_chunks').delete().eq('document_id', existing.id);
+      if (cleared.error) throw cleared.error;
+    }
   }
 
   // Images for the lesson editor
@@ -1208,6 +1213,13 @@
     return out.filter(Boolean);
   }
 
+  // نص مشوه: خط داخل الملف لا يقبل الاستخراج، فتظهر رموز مكان الحروف.
+  function isGarbled(rows) {
+    const bad = rows.filter((r) => /[\x01-\x08\x0E-\x1F]|Ø’ËÖ/.test(r.content)).length;
+    return bad > rows.length * 0.1;
+  }
+
+  // يفهرس فقط النصوص التي ليس لها فهرس بعد، فلا يمسح نصوصاً سبق فهرستها أو تصحيحها.
   async function indexLegalTexts() {
     const btn = $('#legal-index');
     const status = $('#legal-index-status');
@@ -1219,32 +1231,45 @@
     btn.disabled = true;
     try {
       const pdfjs = await loadPdfJs();
-      const empty = [];
+      const done = [];
+      const problems = [];
       for (const [i, d] of docs.entries()) {
-        status.textContent = `جارٍ فهرسة ${i + 1} من ${docs.length}: ${d.title}…`;
-        const { data: signed, error: signError } = await sb.storage.from(BUCKET).createSignedUrl(d.storage_path, 600);
-        if (signError) throw signError;
-        const pdf = await pdfjs.getDocument(signed.signedUrl).promise;
-        const rows = [];
-        for (let p = 1; p <= pdf.numPages; p++) {
-          const page = await pdf.getPage(p);
-          const content = await page.getTextContent();
-          chunkText(content.items.map((item) => item.str).join(' ')).forEach((piece) => {
-            rows.push({ document_id: d.id, page: p, content: piece });
-          });
-        }
-        if (!rows.length) empty.push(d.title);
-        // نحذف الفهرس القديم لهذا النص ثم نكتب الجديد، فلا تتكرر المقاطع عند إعادة الفهرسة.
-        const { error: delError } = await sb.from('legal_chunks').delete().eq('document_id', d.id);
-        if (delError) throw delError;
-        for (let k = 0; k < rows.length; k += 100) {
-          const { error: insError } = await sb.from('legal_chunks').insert(rows.slice(k, k + 100));
-          if (insError) throw insError;
+        status.textContent = `جارٍ فحص ${i + 1} من ${docs.length}: ${d.title}…`;
+        try {
+          const { count, error: countError } = await sb.from('legal_chunks')
+            .select('id', { count: 'exact', head: true }).eq('document_id', d.id);
+          if (countError) throw countError;
+          if (count) continue;
+          const { data: signed, error: signError } = await sb.storage.from(BUCKET).createSignedUrl(d.storage_path, 600);
+          if (signError) throw signError;
+          const pdf = await pdfjs.getDocument(signed.signedUrl).promise;
+          const rows = [];
+          for (let p = 1; p <= pdf.numPages; p++) {
+            status.textContent = `جارٍ فهرسة ${d.title}: صفحة ${p} من ${pdf.numPages}…`;
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            // الرمز الصفري ترفضه قاعدة البيانات
+            chunkText(content.items.map((item) => item.str).join(' ').replace(/\u0000/g, '')).forEach((piece) => {
+              rows.push({ document_id: d.id, page: p, content: piece });
+            });
+          }
+          if (!rows.length) { problems.push(`${d.title} (لا نص فيه، ربما مصور)`); continue; }
+          if (isGarbled(rows)) { problems.push(`${d.title} (نصه مشوه، يحتاج نسخة أخرى أو OCR)`); continue; }
+          for (let k = 0; k < rows.length; k += 100) {
+            const { error: insError } = await sb.from('legal_chunks').insert(rows.slice(k, k + 100));
+            if (insError) {
+              // لا نترك فهرساً ناقصاً، حتى يعاد المحاولة لاحقاً
+              await sb.from('legal_chunks').delete().eq('document_id', d.id);
+              throw insError;
+            }
+          }
+          done.push(d.title);
+        } catch (err) {
+          problems.push(`${d.title} (${friendly(err)})`);
         }
       }
-      status.textContent = empty.length
-        ? `تمت الفهرسة، لكن هذه الملفات لا تحتوي نصاً قابلاً للقراءة (ربما ممسوحة ضوئياً): ${empty.join('، ')}`
-        : 'تمت الفهرسة ✓';
+      status.textContent = (done.length ? `تمت فهرسة: ${done.join('، ')} ✓` : 'لا توجد نصوص جديدة تمت فهرستها.') +
+        (problems.length ? ` — تعذرت فهرسة: ${problems.join('، ')}` : '');
     } catch (err) {
       status.textContent = friendly(err);
     } finally {
