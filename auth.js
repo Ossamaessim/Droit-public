@@ -1074,6 +1074,46 @@
 
   signoutBtn.addEventListener('click', signOutEverywhere);
 
+  // تغيير كلمة المرور: نتحقق أولاً من كلمة المرور الحالية.
+  const passwordForm = $('#password-form');
+  passwordForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = $('#password-status');
+    const button = $('#password-save');
+    const current = $('#password-current').value;
+    const next = $('#password-new').value;
+    const show = (text, isError) => { status.textContent = text; status.style.color = isError ? '#a23b25' : ''; };
+    if (!current) return show('اكتب كلمة المرور الحالية.', true);
+    if (next.length < 8) return show('كلمة المرور الجديدة يجب أن تتكون من 8 أحرف على الأقل.', true);
+    if (next !== $('#password-confirm').value) return show('كلمتا المرور الجديدتان غير متطابقتين.', true);
+    if (next === current) return show('اختر كلمة مرور مختلفة عن الحالية.', true);
+    if (!currentUser) return show('انتهت الجلسة. أعد تسجيل الدخول.', true);
+    button.disabled = true;
+    show('جارٍ التغيير…');
+    try {
+      const check = await sb.auth.signInWithPassword({ email: currentUser.email, password: current });
+      if (check.error) {
+        if (/invalid login credentials|invalid_credentials/i.test(check.error.message + ' ' + (check.error.code || ''))) {
+          return show('كلمة المرور الحالية غير صحيحة.', true);
+        }
+        return show(arabicError(check.error), true);
+      }
+      const { error } = await sb.auth.updateUser({ password: next, current_password: current });
+      if (error) return show(arabicError(error), true);
+      passwordForm.reset();
+      show('تم تغيير كلمة المرور بنجاح ✓');
+    } catch (err) {
+      show(arabicError(err), true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  // لا تبقى كلمات المرور في الحقول بعد إغلاق النافذة.
+  $('#student-profile-dialog')?.addEventListener('close', () => {
+    passwordForm?.reset();
+    const status = $('#password-status'); if (status) status.textContent = '';
+  });
+
   // حذف الحساب: تأكيدان، ثم استدعاء الدالة delete_my_account، ثم تسجيل الخروج ومسح البيانات المحلية.
   $('#delete-account-button')?.addEventListener('click', async () => {
     const btn = $('#delete-account-button');
