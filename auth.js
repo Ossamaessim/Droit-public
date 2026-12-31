@@ -37,6 +37,10 @@
 
   let sb = null;
 
+  // يجب أن يطابق تاريخ سياسة الخصوصية في privacy.html. غيّره عند تعديلها لتُطلب الموافقة من جديد.
+  const CONSENT_VERSION = '2026-12-31';
+  const consentBox = $('#auth-consent');
+
   // Shows the exact reason on screen, so the cause can be fixed without guessing.
   function setBootError(text) {
     if (msgEl) {
@@ -131,6 +135,8 @@
     submitBtn.textContent = isLogin ? 'تسجيل الدخول' : 'إنشاء الحساب';
     passwordInput.autocomplete = isLogin ? 'current-password' : 'new-password';
     resendBtn.classList.add('hidden');
+    $('#consent-row').classList.toggle('hidden', isLogin);
+    consentBox.checked = false;
     say('');
   }
 
@@ -649,6 +655,38 @@
     return true;
   }
 
+  // الحسابات القديمة: نطلب الموافقة مرة واحدة. إذا لم يُنفذ ملف v14 بعد، لا نمنع الدخول.
+  async function askConsentIfNeeded(uid) {
+    const { data, error } = await sb.from('user_consents').select('version')
+      .eq('user_id', uid).eq('version', CONSENT_VERSION).maybeSingle();
+    if (error) {
+      console.warn('[Droit-public] user_consents:', error.code || error.message);
+      return;
+    }
+    const dialog = $('#consent-dialog');
+    if (data) { if (dialog.open) dialog.close(); return; }
+    const check = $('#consent-check');
+    const accept = $('#consent-accept');
+    const status = $('#consent-status');
+    check.checked = false;
+    accept.disabled = true;
+    status.textContent = '';
+    check.onchange = () => { accept.disabled = !check.checked; };
+    accept.onclick = async () => {
+      accept.disabled = true;
+      const { error: saveError } = await sb.from('user_consents').insert({ user_id: uid, version: CONSENT_VERSION });
+      if (saveError && saveError.code !== '23505') {
+        status.textContent = 'تعذر حفظ موافقتك. تحقق من الاتصال وأعد المحاولة.';
+        accept.disabled = false;
+        return;
+      }
+      dialog.close();
+    };
+    $('#consent-decline').onclick = async () => { dialog.close(); signoutBtn.click(); };
+    dialog.oncancel = (e) => e.preventDefault();
+    if (!dialog.open) dialog.showModal();
+  }
+
   async function handleSession(session) {
     if (!session) {
       showSignedOut(); // reached only for INITIAL_SESSION or SIGNED_OUT
@@ -708,6 +746,7 @@
     say('');
     document.body.classList.remove('is-checking');
     document.body.classList.add('is-authed');
+    await askConsentIfNeeded(currentUser.id);
   }
 
   function queueSessionHandling(session) {
@@ -919,6 +958,11 @@
       return;
     }
 
+    if (mode === 'signup' && !consentBox.checked) {
+      say('يجب الموافقة على شروط الاستعمال وسياسة الخصوصية لإنشاء الحساب.', true);
+      return;
+    }
+
     submitBtn.disabled = true;
     resendBtn.classList.add('hidden');
     say(mode === 'login' ? 'جارٍ تسجيل الدخول…' : 'جارٍ إنشاء الحساب…');
@@ -932,7 +976,7 @@
         const { data, error } = await sb.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: redirectUrl() }
+          options: { emailRedirectTo: redirectUrl(), data: { consent_version: CONSENT_VERSION } }
         });
         if (error) throw error;
 

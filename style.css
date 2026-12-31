@@ -188,3 +188,7 @@ body.is-checking .auth-tabs,body.is-checking .auth-form,body.is-checking #auth-r
 .forum-answer { border-bottom: 1px solid rgba(127,127,127,.25); padding: 10px 0; }
 #forum-dialog textarea, #forum-dialog input[type="text"] { width: 100%; box-sizing: border-box; }
 #panel-forum .row-actions button { margin: 2px; }
+
+.consent-row{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;font-size:.88rem}.auth-form .consent-row input,.consent-row input{width:20px;height:20px;flex:0 0 20px;margin:5px 0 0;padding:0;accent-color:var(--green)}.auth-form .consent-row label{display:inline;font-weight:400}.consent-row a{color:var(--green);font-weight:700}
+
+.primary:disabled{opacity:.5;cursor:default}
