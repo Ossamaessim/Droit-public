@@ -101,7 +101,7 @@ async function toggleDocFavorite(id){
   renderLegalResults();
 }
 window.DPApp={
-  setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard();refreshNotebook();refreshExamsList()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML='';refreshNotebook();refreshExamsList()}if(window.DPForum)window.DPForum.setAuthed(authed)},
+  setAuthed(on){authed=!!on;if(authed){render();renderSubjects();updateResumeCard();renderFlashcard();refreshNotebook();refreshExamsList()}else{completed=new Set();saved=new Set();lastLessonId=null;updateResumeCard();grid.innerHTML='';refreshNotebook();refreshExamsList()}if(window.DPForum)window.DPForum.setAuthed(authed);if(window.DPAssistant)window.DPAssistant.setAuthed(authed)},
   setContent(c){lessons=c.lessons||[];quiz=c.quiz||[];documents=c.documents||[];render();updateResumeCard();renderFlashcard()},
   setLastLesson(id){lastLessonId=id||null;updateResumeCard()},
   loadProgress(done,savedIds){completed=new Set(done);saved=new Set(savedIds);render()},

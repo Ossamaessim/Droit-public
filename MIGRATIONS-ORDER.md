@@ -32,3 +32,6 @@
 - `supabase-diagnostic.sql`: للتشخيص، يُنفذ بحذر بعد الاطلاع عليه.
 - `supabase-fix-access.sql`: يغيّر الوصول، لا يُنفذ إلا بعد موافقة صريحة.
 - `supabase-migration-v10-student-profile.sql`: الصلاحيات الموجودة فيه نُفذت بصيغة مختصرة. لا تعد تشغيله كاملاً دون مراجعة، لأن Trigger الحماية قد يتكرر.
+
+## v15 — المساعد القانوني للطلبة
+نفّذ `supabase-migration-v15-assistant.sql`، ثم انشر `supabase/functions/legal-assistant/index.ts`، ثم ارفع ملفات الواجهة.

@@ -38,7 +38,7 @@
   let sb = null;
 
   // يجب أن يطابق تاريخ سياسة الخصوصية في privacy.html. غيّره عند تعديلها لتُطلب الموافقة من جديد.
-  const CONSENT_VERSION = '2026-12-31';
+  const CONSENT_VERSION = '2026-12-31-ai';
   const consentBox = $('#auth-consent');
 
   // Shows the exact reason on screen, so the cause can be fixed without guessing.
@@ -437,7 +437,16 @@
     return { data: data || [], error: error || null };
   }
 
-  window.DPSync = { schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
+  async function askAssistant(question, history) {
+    if (!currentUser) return { error: 'انتهت الجلسة. أعد تسجيل الدخول.' };
+    const { data, error } = await sb.functions.invoke('legal-assistant', { body: { question, history } });
+    if (!error) return { data };
+    let detail = '';
+    try { detail = (await error.context.json()).detail || ''; } catch (e) { detail = ''; }
+    return { error: detail || 'تعذر الاتصال بالمساعد. حاول مرة أخرى.' };
+  }
+
+  window.DPSync = { askAssistant, schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
 
   // ---- Session handling ----------------------------------------------------
 
