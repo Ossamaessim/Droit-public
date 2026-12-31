@@ -137,6 +137,7 @@
     resendBtn.classList.add('hidden');
     $('#consent-row').classList.toggle('hidden', isLogin);
     consentBox.checked = false;
+    $('#auth-news').checked = false;
     say('');
   }
 
@@ -668,13 +669,18 @@
     const check = $('#consent-check');
     const accept = $('#consent-accept');
     const status = $('#consent-status');
+    const news = $('#consent-news');
     check.checked = false;
+    news.checked = false;
+    $('#consent-email').textContent = (currentUser && currentUser.email) || '';
     accept.disabled = true;
     status.textContent = '';
     check.onchange = () => { accept.disabled = !check.checked; };
     accept.onclick = async () => {
       accept.disabled = true;
-      const { error: saveError } = await sb.from('user_consents').insert({ user_id: uid, version: CONSENT_VERSION });
+      const row = { user_id: uid, version: CONSENT_VERSION };
+      if (news.checked) row.news_opt_in = true;
+      const { error: saveError } = await sb.from('user_consents').insert(row);
       if (saveError && saveError.code !== '23505') {
         status.textContent = 'تعذر حفظ موافقتك. تحقق من الاتصال وأعد المحاولة.';
         accept.disabled = false;
@@ -976,7 +982,7 @@
         const { data, error } = await sb.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: redirectUrl(), data: { consent_version: CONSENT_VERSION } }
+          options: { emailRedirectTo: redirectUrl(), data: { consent_version: CONSENT_VERSION, news_opt_in: $('#auth-news').checked } }
         });
         if (error) throw error;
 

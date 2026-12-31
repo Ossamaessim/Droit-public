@@ -23,7 +23,7 @@
     <form id="auth-form" class="auth-form" novalidate>
       <label>البريد الإلكتروني<input id="auth-email" type="email" autocomplete="email" required></label>
       <label>كلمة المرور<span class="password-wrap"><input id="auth-password" type="password" autocomplete="current-password" required><button id="auth-peek" class="peek-button" type="button" aria-label="إظهار كلمة المرور مؤقتاً" title="اضغط لإظهار كلمة المرور أو إخفائها">👁</button></span></label>
-      <div id="consent-row" class="consent-row hidden"><input id="auth-consent" type="checkbox"><span><label for="auth-consent">أوافق على</label> <a href="privacy.html" target="_blank" rel="noopener">شروط الاستعمال وسياسة الخصوصية</a>، بما في ذلك استضافة معطياتي لدى مزودين خارج المغرب.</span></div>
+      <div id="consent-row" class="consent-card hidden"><div class="consent-item"><input id="auth-consent" type="checkbox"><span><label for="auth-consent">أوافق على</label> <a href="terms.html" target="_blank" rel="noopener">شروط الاستعمال</a> و<a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>، بما في ذلك استضافة معطياتي لدى مزودين خارج المغرب.</span></div><div class="consent-item"><input id="auth-news" type="checkbox"><span><label for="auth-news">أرغب في التوصل أحياناً برسائل حول جديد المنصة. يمكنك إلغاء ذلك في أي وقت. (اختياري)</label></span></div></div>
       <button id="auth-submit" class="primary auth-submit" type="submit">تسجيل الدخول</button>
     </form>
     <form id="reset-form" class="auth-form hidden" novalidate><label>كلمة مرور جديدة<input id="reset-password" type="password" autocomplete="new-password" required></label><button id="reset-submit" class="primary auth-submit" type="submit">حفظ كلمة المرور الجديدة</button><button id="reset-back" class="text-button" type="button">رجوع إلى تسجيل الدخول</button></form><button id="auth-forgot" class="text-button" type="button">نسيت كلمة المرور؟</button><p id="auth-message" class="auth-message" role="status"></p>
@@ -43,7 +43,7 @@
   <section class="layout hidden" id="materials-layout"><section><div id="lesson-grid" class="lesson-grid" aria-live="polite"></div><p id="empty-state" class="empty hidden">لا توجد نتائج مطابقة. جرّب كلمة أخرى.</p></section></section>
   <section class="quiz-panel" id="quiz-panel"><div><p class="eyebrow">اختبر فهمك</p><h2>اختبار سريع</h2><p>عشرون سؤالاً من محاور القانون الدستوري وعلم السياسة والقانون الضريبي.</p></div><button id="start-quiz" class="primary">ابدأ الاختبار ←</button></section>
   <section id="quiz-area" class="quiz-area hidden"></section>
-  <footer><p>منصة المراجعة الدراسية · المغرب</p><p><a href="privacy.html">شروط الاستعمال وسياسة الخصوصية</a></p><p id="app-version" class="app-version"></p></footer>
+  <footer><p>منصة المراجعة الدراسية · المغرب</p><p><a href="terms.html">شروط الاستعمال</a> · <a href="privacy.html">سياسة الخصوصية</a></p><p id="app-version" class="app-version"></p></footer>
 </main>
 <dialog id="subjects-dialog" class="subjects-dialog"><div class="dialog-head"><h2>اختر مادة دراسية</h2><button id="close-subjects" class="close" aria-label="إغلاق">×</button></div><p class="lead">الأعداد أدناه تتحدّث تلقائياً حسب عدد المحاور المتوفرة والمحفوظات الحالية.</p><div id="subjects-grid" class="subjects-grid"></div></dialog>
 
@@ -91,12 +91,16 @@
 </section>
 <div class="dialog-actions"><button id="mark-done" class="primary">تمت مراجعة هذا المحور ✓</button><button id="save-lesson" class="secondary">☆ حفظ للمراجعة</button></div></dialog>
 
-<dialog id="consent-dialog" class="legal-dialog" aria-labelledby="consent-title">
-  <h2 id="consent-title">قبل المتابعة</h2>
-  <p class="lead">وضعنا شروط الاستعمال وسياسة الخصوصية. يرجى الاطلاع عليها والموافقة للاستمرار.</p>
-  <div class="consent-row"><input id="consent-check" type="checkbox"><span><label for="consent-check">أوافق على</label> <a href="privacy.html" target="_blank" rel="noopener">شروط الاستعمال وسياسة الخصوصية</a>، بما في ذلك استضافة معطياتي لدى مزودين خارج المغرب.</span></div>
+<dialog id="consent-dialog" class="consent-screen" aria-labelledby="consent-title">
+  <div class="consent-body">
+    <h2 id="consent-title">إعداد حسابك</h2>
+    <p class="lead">بعض النقاط قبل البدء</p>
+    <div class="consent-card"><div class="consent-item"><input id="consent-check" type="checkbox"><span><label for="consent-check">أوافق على</label> <a href="terms.html" target="_blank" rel="noopener">شروط الاستعمال</a> و<a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>، بما في ذلك استضافة معطياتي لدى مزودين خارج المغرب.</span></div><div class="consent-item"><input id="consent-news" type="checkbox"><span><label for="consent-news">أرغب في التوصل أحياناً برسائل حول جديد المنصة. يمكنك إلغاء ذلك في أي وقت. (اختياري)</label></span></div></div>
+  </div>
   <p id="consent-status" class="muted" role="status"></p>
-  <div class="dialog-actions"><button id="consent-accept" class="primary" type="button" disabled>متابعة</button><button id="consent-decline" class="text-button" type="button">تسجيل الخروج</button></div>
+  <button id="consent-accept" class="primary consent-continue" type="button" disabled>متابعة</button>
+  <p class="consent-foot">بريدك الإلكتروني: <bdi id="consent-email"></bdi></p>
+  <button id="consent-decline" class="text-button" type="button">استعمال بريد آخر</button>
 </dialog>
 
 <dialog id="student-profile-dialog" class="student-profile-dialog">

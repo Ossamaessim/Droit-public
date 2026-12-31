@@ -6,6 +6,9 @@ create table if not exists public.user_consents (
   primary key (user_id, version)
 );
 
+-- الموافقة الاختيارية على الرسائل (يمكن إعادة تنفيذ هذا الملف دون مشكل).
+alter table public.user_consents add column if not exists news_opt_in boolean not null default false;
+
 alter table public.user_consents enable row level security;
 
 drop policy if exists "consents: read own or admin" on public.user_consents;
@@ -19,15 +22,16 @@ create policy "consents: insert own" on public.user_consents
 -- المستخدم لا يستطيع تعديل التاريخ: يُدخل فقط المعرف ورقم النسخة.
 revoke all on public.user_consents from anon, authenticated;
 grant select on public.user_consents to authenticated;
-grant insert (user_id, version) on public.user_consents to authenticated;
+grant insert (user_id, version, news_opt_in) on public.user_consents to authenticated;
 
 -- الحسابات الجديدة: تسجيل الموافقة المرسلة عند إنشاء الحساب.
 create or replace function public.record_signup_consent()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if coalesce(new.raw_user_meta_data->>'consent_version', '') <> '' then
-    insert into public.user_consents (user_id, version)
-    values (new.id, new.raw_user_meta_data->>'consent_version')
+    insert into public.user_consents (user_id, version, news_opt_in)
+    values (new.id, new.raw_user_meta_data->>'consent_version',
+            coalesce(new.raw_user_meta_data->>'news_opt_in', '') = 'true')
     on conflict do nothing;
   end if;
   return new;

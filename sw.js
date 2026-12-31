@@ -1,6 +1,6 @@
 importScripts("./version.js");
 const CACHE_NAME = "droit-public-" + APP_VERSION;
-const APP_SHELL = ["./", "./index.html", "./privacy.html", "./admin.html", "./style.css", "./script.js", "./rich.js", "./auth.js", "./offline.js", "./forum.js", "./admin.js", "./pwa-register.js", "./supabase-config.js", "./version.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
+const APP_SHELL = ["./", "./index.html", "./privacy.html", "./terms.html", "./admin.html", "./style.css", "./script.js", "./rich.js", "./auth.js", "./offline.js", "./forum.js", "./admin.js", "./pwa-register.js", "./supabase-config.js", "./version.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
 
 // لا نستدعي skipWaiting تلقائياً: النسخة الجديدة تنتظر حتى يضغط الطالب «تحديث الآن».
 self.addEventListener("install", (event) => { event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))); });
