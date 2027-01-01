@@ -1358,6 +1358,18 @@
     $('#admin-app').classList.remove('hidden');
     renderAll();
     await loadDeveloper();
+    openRequestedLesson();
+  }
+
+  // رابط «تعديل الملخص» من صفحة الدرس: admin.html?lesson=<id>
+  function openRequestedLesson() {
+    const id = new URLSearchParams(location.search).get('lesson');
+    const lesson = id && state.lessons.find((l) => l.id === id);
+    if (!lesson) return;
+    history.replaceState(null, '', location.pathname);
+    const tab = document.querySelector('.admin-tab[data-tab="lessons"]');
+    if (tab) tab.click();
+    openLessonEditor(lesson);
   }
 
   init();

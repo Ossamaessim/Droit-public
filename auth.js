@@ -734,6 +734,7 @@
 
     const isAdmin = profile.role === 'admin';
     adminLink.classList.toggle('hidden', !isAdmin);
+    window.DPIsAdmin = isAdmin; // إظهار زر التعديل فقط؛ الحماية الحقيقية في سياسات RLS
     if (!isAdmin && profile.access !== 'approved') {
       showBlocked(profile.access === 'blocked'
         ? 'تم إيقاف وصولك إلى المحتوى. تواصل مع المدير.'

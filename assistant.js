@@ -28,7 +28,7 @@
     reply.textContent = r.data.answer;
     if (r.data.sources && r.data.sources.length) {
       const list = document.createElement('small');
-      list.textContent = 'المصادر:\n' + r.data.sources.map((s, i) => `[${i + 1}] ${s.title} — ص ${s.page}`).join('\n');
+      list.textContent = 'المصادر:\n' + r.data.sources.map((s, i) => `[${i + 1}] ${s.title}` + (s.page ? ` — ص ${s.page}` : "")).join('\n');
       reply.appendChild(list);
     }
     if (typeof r.data.remaining === 'number') $('#chat-remaining').textContent = `بقي لك ${r.data.remaining} من 10 أسئلة اليوم.`;
