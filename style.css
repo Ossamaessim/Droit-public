@@ -200,3 +200,11 @@ dialog.consent-screen[open]{display:flex;flex-direction:column;align-items:cente
 .chat-user{align-self:flex-start;background:#e6f0ed}
 .chat-msg small{display:block;margin-top:8px;opacity:.7}
 #chat-form textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--line,#dce5e0);border-radius:12px;padding:10px}
+
+
+/* منع تكبير الصفحة في iPhone عند الكتابة */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  font-size: 16px !important;
+}
