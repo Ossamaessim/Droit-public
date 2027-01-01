@@ -3,6 +3,16 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   let history = [];
+  let topic = '';   // آخر سؤال واضح الموضوع، لفهم أسئلة المتابعة مثل «وما اختصاصاتها؟»
+
+  // سؤال قصير أو يحيل على ما سبق: نرسل معه موضوع المحادثة حتى يبحث في المكان الصحيح
+  function withTopic(question) {
+    const words = question.split(/\s+/).length;
+    const followUp = words <= 3 || /^(و|ف)(ما|هل|كيف|لماذا|متى|من)/.test(question) || /(اختصاصاتها|اختصاصاته|صلاحياتها|صلاحياته|دورها|دوره|شروطها|شروطه|أنواعها|أنواعه)/.test(question);
+    if (followUp && topic) return `${question} (بخصوص: ${topic})`.slice(0, 400);
+    topic = question;
+    return question;
+  }
 
   function bubble(kind, text) {
     const div = document.createElement('div');
@@ -21,7 +31,7 @@
     btn.disabled = true;
     bubble('user', question);
     const reply = bubble('bot', 'جارٍ البحث في النصوص…');
-    const r = await window.DPSync.askAssistant(question, history);
+    const r = await window.DPSync.askAssistant(withTopic(question), history);
     btn.disabled = false;
     if (r.error) { reply.textContent = r.error; return; }
     input.value = '';
@@ -37,6 +47,7 @@
 
   function reset() {
     history = [];
+    topic = '';
     $('#chat-log').replaceChildren();
   }
 
