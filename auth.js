@@ -337,6 +337,11 @@
     return sb.rpc('start_exam', { p_exam_id: examId });
   }
 
+  async function examSecondsLeft(attemptId) {
+    const { data, error } = await sb.rpc('exam_seconds_left', { p_attempt_id: attemptId });
+    return error || typeof data !== 'number' ? null : data;
+  }
+
   async function submitExam(attemptId, answers) {
     return sb.rpc('submit_exam', { p_attempt_id: attemptId, p_answers: answers });
   }
@@ -446,7 +451,7 @@
     return { error: detail || 'تعذر الاتصال بالمساعد. حاول مرة أخرى.' };
   }
 
-  window.DPSync = { askAssistant, schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
+  window.DPSync = { askAssistant, schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, examSecondsLeft, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
 
   // ---- Session handling ----------------------------------------------------
 
