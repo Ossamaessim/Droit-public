@@ -64,8 +64,7 @@
 
   // The first CDN is in index.html. These are tried only if it did not provide window.supabase.
   const SUPABASE_FALLBACKS = [
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
-    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+    './vendor/supabase.js'
   ];
 
   async function ensureSupabaseLib() {
@@ -229,17 +228,12 @@
     return out;
   }
 
-  // Records one quiz answer. The server computes whether it is correct.
-  async function recordAnswer(quizId, chosen, sessionId) {
-    if (!currentUser || !loaded) return false;
-    const { error } = await sb.from('quiz_results').insert({
-      user_id: currentUser.id,
-      quiz_id: quizId,
-      chosen,
-      session_id: sessionId
-    });
-    if (error) console.warn('[Droit-public] quiz_results:', error.message);
-    return !error;
+  // الخادم يسجل الإجابة ثم يكشف التصحيح.
+  async function answerQuiz(quizId, chosen, sessionId) {
+    if (!currentUser) return null;
+    const { data, error } = await sb.rpc('answer_quiz', { p_quiz_id: quizId, p_chosen: chosen, p_session: sessionId });
+    if (error) console.warn('[Droit-public] answer_quiz:', error.message);
+    return error ? null : data;
   }
 
   // Learning data is stored per authenticated user in dedicated RLS-protected tables.
@@ -451,7 +445,7 @@
     return { error: detail || 'تعذر الاتصال بالمساعد. حاول مرة أخرى.' };
   }
 
-  window.DPSync = { askAssistant, schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, examSecondsLeft, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
+  window.DPSync = { askAssistant, schedule, getSignedUrls, answerQuiz, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, examSecondsLeft, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
 
   // ---- Session handling ----------------------------------------------------
 
@@ -462,7 +456,7 @@
   const COLUMNS_V8 = {
     subjects: 'key, label, icon, sort_order',
     lessons: 'id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, body_html, sort_order',
-    quiz: 'id, question, options, correct, explanation, lesson_id, sort_order',
+    quiz: 'id, question, options, lesson_id, sort_order',
     docs: 'id, storage_path, title, description, group_key, lesson_id, sort_order, doc_type, category, reference_number, issued_on, updated_on, source_url, allow_download'
   };
   const COLUMNS_V7 = {

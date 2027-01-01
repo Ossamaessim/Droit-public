@@ -1,7 +1,82 @@
-diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/auth.js ./auth.js
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/.github/workflows/pages.yml ./.github/workflows/pages.yml
+--- ../Droit-public-main/.github/workflows/pages.yml	1970-01-01 00:00:00.000000000 +0000
++++ ./.github/workflows/pages.yml	2027-01-01 08:32:09.544004124 +0000
+@@ -0,0 +1,13 @@
++name: pages
++on: { push: { branches: [main] }, workflow_dispatch: {} }
++permissions: { contents: read, pages: write, id-token: write }
++jobs:
++  deploy:
++    runs-on: ubuntu-latest
++    environment: { name: github-pages }
++    steps:
++      - uses: actions/checkout@v4
++      - run: sh build-site.sh
++      - uses: actions/upload-pages-artifact@v3
++        with: { path: _site }
++      - uses: actions/deploy-pages@v4
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/admin.html ./admin.html
+--- ../Droit-public-main/admin.html	2027-01-01 07:19:39.000000000 +0000
++++ ./admin.html	2027-01-01 08:32:09.174676611 +0000
+@@ -5,7 +5,7 @@
+   <meta name="robots" content="noindex">
+   <title>لوحة التحكم · فضاء المراجعة</title>
+   <link rel="stylesheet" href="style.css">
+-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
++  <script src="vendor/supabase.js"></script>
+   <script src="supabase-config.js"></script>
+   <script defer src="rich.js"></script>
+   <script defer src="admin.js"></script>
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/admin.js ./admin.js
+--- ../Droit-public-main/admin.js	2027-01-01 07:19:39.000000000 +0000
++++ ./admin.js	2027-01-01 08:32:09.175503683 +0000
+@@ -77,7 +77,7 @@
+       sb.from('user_progress').select('user_id, done, saved, updated_at'),
+       sb.from('subjects').select('*').order('sort_order'),
+       sb.from('lessons').select('*').order('sort_order'),
+-      sb.from('quiz_questions').select('*').order('sort_order'),
++      sb.rpc('admin_quiz_list').order('sort_order'),
+       sb.from('documents').select('*').order('sort_order'),
+       sb.storage.from(BUCKET).list('', { limit: 1000 }),
+       sb.from('exams').select('*').order('sort_order'),
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/auth.js ./auth.js
 --- ../Droit-public-main/auth.js	2027-01-01 07:19:39.000000000 +0000
-+++ ./auth.js	2027-01-01 08:28:39.386717517 +0000
-@@ -337,6 +337,11 @@
++++ ./auth.js	2027-01-01 08:32:09.173832899 +0000
+@@ -64,8 +64,7 @@
+ 
+   // The first CDN is in index.html. These are tried only if it did not provide window.supabase.
+   const SUPABASE_FALLBACKS = [
+-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+-    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
++    './vendor/supabase.js'
+   ];
+ 
+   async function ensureSupabaseLib() {
+@@ -229,17 +228,12 @@
+     return out;
+   }
+ 
+-  // Records one quiz answer. The server computes whether it is correct.
+-  async function recordAnswer(quizId, chosen, sessionId) {
+-    if (!currentUser || !loaded) return false;
+-    const { error } = await sb.from('quiz_results').insert({
+-      user_id: currentUser.id,
+-      quiz_id: quizId,
+-      chosen,
+-      session_id: sessionId
+-    });
+-    if (error) console.warn('[Droit-public] quiz_results:', error.message);
+-    return !error;
++  // الخادم يسجل الإجابة ثم يكشف التصحيح.
++  async function answerQuiz(quizId, chosen, sessionId) {
++    if (!currentUser) return null;
++    const { data, error } = await sb.rpc('answer_quiz', { p_quiz_id: quizId, p_chosen: chosen, p_session: sessionId });
++    if (error) console.warn('[Droit-public] answer_quiz:', error.message);
++    return error ? null : data;
+   }
+ 
+   // Learning data is stored per authenticated user in dedicated RLS-protected tables.
+@@ -337,6 +331,11 @@
      return sb.rpc('start_exam', { p_exam_id: examId });
    }
  
@@ -13,18 +88,47 @@ diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/auth.js ./auth.js
    async function submitExam(attemptId, answers) {
      return sb.rpc('submit_exam', { p_attempt_id: attemptId, p_answers: answers });
    }
-@@ -446,7 +451,7 @@
+@@ -446,7 +445,7 @@
      return { error: detail || 'تعذر الاتصال بالمساعد. حاول مرة أخرى.' };
    }
  
 -  window.DPSync = { askAssistant, schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
-+  window.DPSync = { askAssistant, schedule, getSignedUrls, recordAnswer, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, examSecondsLeft, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
++  window.DPSync = { askAssistant, schedule, getSignedUrls, answerQuiz, loadLearningState, saveLastLesson, loadNote, saveNote, loadAllNotes, loadFavoriteDocIds, setDocFavorite, loadExams, startExam, submitExam, examSecondsLeft, loadStudentProfile, saveStudentProfile, getLastNoteError: () => lastNoteError, forumListQuestions, forumListAnswers, forumCreateQuestion, forumCreateAnswer, forumReport, forumMyReports, currentUserId: () => (currentUser ? currentUser.id : null) };
  
    // ---- Session handling ----------------------------------------------------
  
-diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/script.js ./script.js
+@@ -457,7 +456,7 @@
+   const COLUMNS_V8 = {
+     subjects: 'key, label, icon, sort_order',
+     lessons: 'id, subject_key, icon, title, description, intro, sections, problem, questions, takeaway, body_html, sort_order',
+-    quiz: 'id, question, options, correct, explanation, lesson_id, sort_order',
++    quiz: 'id, question, options, lesson_id, sort_order',
+     docs: 'id, storage_path, title, description, group_key, lesson_id, sort_order, doc_type, category, reference_number, issued_on, updated_on, source_url, allow_download'
+   };
+   const COLUMNS_V7 = {
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/build-site.sh ./build-site.sh
+--- ../Droit-public-main/build-site.sh	1970-01-01 00:00:00.000000000 +0000
++++ ./build-site.sh	2027-01-01 08:32:09.542836338 +0000
+@@ -0,0 +1,4 @@
++#!/bin/sh
++# ينشر ملفات الواجهة فقط (قائمة سماح): لا SQL ولا تقارير ولا PDF
++set -e; rm -rf _site; mkdir -p _site/vendor
++cp ./*.html ./*.js ./*.css manifest.json ./*.png _site/; cp vendor/* _site/vendor/
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/index.html ./index.html
+--- ../Droit-public-main/index.html	2027-01-01 07:19:39.000000000 +0000
++++ ./index.html	2027-01-01 08:32:09.174391047 +0000
+@@ -4,7 +4,7 @@
+   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+   <meta name="theme-color" content="#123b35"><meta name="description" content="منصة دروس وملخصات واختبارات في المواد القانونية والسياسية بالمغرب"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="القانون العام"><link rel="manifest" href="./manifest.json"><link rel="apple-touch-icon" href="./icon-192.png">
+   <title>فضاء المراجعة</title><link rel="stylesheet" href="style.css">
+-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script><script src="supabase-config.js"></script>
++  <script src="vendor/supabase.js"></script><script src="supabase-config.js"></script>
+   <script src="version.js"></script>
+   <script defer src="rich.js"></script>
+ <script defer src="script.js"></script><script defer src="offline.js"></script><script defer src="auth.js"></script><script defer src="forum.js"></script><script defer src="assistant.js"></script><script defer src="pwa-register.js"></script>
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/script.js ./script.js
 --- ../Droit-public-main/script.js	2027-01-01 07:19:39.000000000 +0000
-+++ ./script.js	2027-01-01 08:28:39.386012661 +0000
++++ ./script.js	2027-01-01 08:32:09.171558232 +0000
 @@ -4,24 +4,24 @@
  let lessons=[],quiz=[];
  const $=s=>document.querySelector(s);const grid=$('#lesson-grid');let filter='constitution',activeLesson=null,lastLessonId=null,flashcardIndex=0,flashcardRevealed=false,quizIndex=0,quizScore=0,quizAnswered=false,quizOrder=[];
@@ -47,7 +151,7 @@ diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/script.js ./script.js
  $('#mark-done').onclick=()=>{completed.has(activeLesson)?completed.delete(activeLesson):completed.add(activeLesson);saveSet('dp_done',completed);renderSubjects();$('#mark-done').textContent=completed.has(activeLesson)?'إلغاء علامة تمت المراجعة':'تمت مراجعة هذا المحور ✓';render()};$('#save-lesson').onclick=()=>toggleSaved(activeLesson);$('#search').addEventListener('input',render);document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render()});$('#reset-progress').onclick=()=>{if(confirm('هل تريد فعلاً إعادة ضبط المحاور التي تمت مراجعتها؟')){completed.clear();saveSet('dp_done',completed);render();renderSubjects()}};
  function startQuiz(){if(!quiz.length){const a=$('#quiz-area');a.classList.remove('hidden');a.innerHTML='<h3>لا توجد أسئلة متاحة حالياً</h3><p class="quiz-feedback">لم تُنشر أسئلة الاختبار بعد. أعد المحاولة لاحقاً أو تواصل مع المدير.</p>';a.scrollIntoView({behavior:'smooth',block:'start'});return}quizSession=window.DPRich?window.DPRich.uuid():null;quizIndex=0;quizScore=0;quizAnswered=false;quizOrder=quiz.map((_,i)=>i).sort(()=>Math.random()-0.5);$('#quiz-area').classList.remove('hidden');showQuestion();$('#quiz-area').scrollIntoView({behavior:'smooth',block:'start'})}
 -function showQuestion(){const area=$('#quiz-area');if(quizIndex>=Math.min(20,quizOrder.length)){area.innerHTML=`<h3>انتهى الاختبار!</h3><p>نتيجتك: <strong>${quizScore} من 20</strong></p><p>${quizScore>=16?'ممتاز! راجع المحاور التي تحتاج إلى تثبيت.':quizScore>=12?'نتيجة جيدة؛ أعد قراءة الملخصات المرتبطة بالأسئلة.':'أنصحك بقراءة الدروس ثم إعادة الاختبار.'}</p><button id="retry-quiz" class="primary">إعادة الاختبار</button>`;$('#retry-quiz').onclick=startQuiz;return}const item=quiz[quizOrder[quizIndex]];area.innerHTML=`<p class="eyebrow">السؤال ${quizIndex+1} من 20</p><h3>${item.q}</h3><div>${item.a.map((a,i)=>`<button class="answer" data-answer="${i}">${['أ','ب','ج','د'][i]}. ${a}</button>`).join('')}</div><p id="quiz-feedback" class="quiz-feedback"></p><button id="next-question" class="primary hidden">${quizIndex===19?'عرض النتيجة':'السؤال التالي ←'}</button>`;document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{if(quizAnswered)return;quizAnswered=true;const correct=Number(b.dataset.answer)===item.correct;if(item.id!=null&&quizSession&&window.DPSync)window.DPSync.recordAnswer(item.id,Number(b.dataset.answer),quizSession);if(correct)quizScore++;document.querySelectorAll('[data-answer]').forEach(x=>{x.disabled=true;if(Number(x.dataset.answer)===item.correct)x.classList.add('correct')});if(!correct)b.classList.add('wrong');$('#quiz-feedback').textContent=(correct?'إجابة صحيحة. ':'ليست الإجابة الصحيحة. ')+item.why;$('#next-question').classList.remove('hidden')});$('#next-question').onclick=()=>{quizIndex++;quizAnswered=false;showQuestion()}}
-+function showQuestion(){const area=$('#quiz-area');if(quizIndex>=Math.min(20,quizOrder.length)&&quizOrder.length){area.innerHTML=`<h3>انتهى الاختبار!</h3><p>نتيجتك: <strong>${quizScore} من ${Math.min(20,quizOrder.length)}</strong></p><p>${quizScore>=0.8*Math.min(20,quizOrder.length)?'ممتاز! راجع المحاور التي تحتاج إلى تثبيت.':quizScore>=0.6*Math.min(20,quizOrder.length)?'نتيجة جيدة؛ أعد قراءة الملخصات المرتبطة بالأسئلة.':'أنصحك بقراءة الدروس ثم إعادة الاختبار.'}</p><button id="retry-quiz" class="primary">إعادة الاختبار</button>`;$('#retry-quiz').onclick=startQuiz;return}const item=quiz[quizOrder[quizIndex]];area.innerHTML=`<p class="eyebrow">السؤال ${quizIndex+1} من ${Math.min(20,quizOrder.length)}</p><h3>${esc2(item.q)}</h3><div>${item.a.map((a,i)=>`<button class="answer" data-answer="${i}">${['أ','ب','ج','د'][i]}. ${esc2(a)}</button>`).join('')}</div><p id="quiz-feedback" class="quiz-feedback"></p><button id="next-question" class="primary hidden">${quizIndex===Math.min(20,quizOrder.length)-1?'عرض النتيجة':'السؤال التالي ←'}</button>`;document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{if(quizAnswered)return;quizAnswered=true;const correct=Number(b.dataset.answer)===item.correct;if(item.id!=null&&quizSession&&window.DPSync)window.DPSync.recordAnswer(item.id,Number(b.dataset.answer),quizSession);if(correct)quizScore++;document.querySelectorAll('[data-answer]').forEach(x=>{x.disabled=true;if(Number(x.dataset.answer)===item.correct)x.classList.add('correct')});if(!correct)b.classList.add('wrong');$('#quiz-feedback').textContent=(correct?'إجابة صحيحة. ':'ليست الإجابة الصحيحة. ')+item.why;$('#next-question').classList.remove('hidden')});$('#next-question').onclick=()=>{quizIndex++;quizAnswered=false;showQuestion()}}
++function showQuestion(){const area=$('#quiz-area');if(quizIndex>=Math.min(20,quizOrder.length)&&quizOrder.length){area.innerHTML=`<h3>انتهى الاختبار!</h3><p>نتيجتك: <strong>${quizScore} من ${Math.min(20,quizOrder.length)}</strong></p><p>${quizScore>=0.8*Math.min(20,quizOrder.length)?'ممتاز! راجع المحاور التي تحتاج إلى تثبيت.':quizScore>=0.6*Math.min(20,quizOrder.length)?'نتيجة جيدة؛ أعد قراءة الملخصات المرتبطة بالأسئلة.':'أنصحك بقراءة الدروس ثم إعادة الاختبار.'}</p><button id="retry-quiz" class="primary">إعادة الاختبار</button>`;$('#retry-quiz').onclick=startQuiz;return}const item=quiz[quizOrder[quizIndex]];area.innerHTML=`<p class="eyebrow">السؤال ${quizIndex+1} من ${Math.min(20,quizOrder.length)}</p><h3>${esc2(item.q)}</h3><div>${item.a.map((a,i)=>`<button class="answer" data-answer="${i}">${['أ','ب','ج','د'][i]}. ${esc2(a)}</button>`).join('')}</div><p id="quiz-feedback" class="quiz-feedback"></p><button id="next-question" class="primary hidden">${quizIndex===Math.min(20,quizOrder.length)-1?'عرض النتيجة':'السؤال التالي ←'}</button>`;document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=async()=>{if(quizAnswered)return;quizAnswered=true;const r=window.DPSync?await window.DPSync.answerQuiz(item.id,Number(b.dataset.answer),quizSession):null;if(!b.isConnected)return;if(!r){quizAnswered=false;$('#quiz-feedback').textContent='تعذر تصحيح الإجابة. تحقق من الاتصال وحاول مجدداً.';return}const correct=Number(b.dataset.answer)===r.correct;if(correct)quizScore++;document.querySelectorAll('[data-answer]').forEach(x=>{x.disabled=true;if(Number(x.dataset.answer)===r.correct)x.classList.add('correct')});if(!correct)b.classList.add('wrong');$('#quiz-feedback').textContent=(correct?'إجابة صحيحة. ':'ليست الإجابة الصحيحة. ')+r.why;$('#next-question').classList.remove('hidden')});$('#next-question').onclick=()=>{quizIndex++;quizAnswered=false;showQuestion()}}
  const subjectIcons={home:'⌂',constitution:'🏛️',politics:'🗳️',tax:'🧾',administrative:'🗂️',publicgovernance:'🏢',saved:'⭐',legal:'📚',developer:'👨‍💻'};
  function subjectCount(key){if(key==='saved')return saved.size;return lessons.filter(l=>l.cat===key).length}
 -function renderSubjects(){const cats=['home',...[...new Set(lessons.map(l=>l.cat).filter(k=>k!=='all')),'saved','legal','developer']];$('#subjects-grid').innerHTML=cats.map(key=>{const label=key==='home'?'الصفحة الرئيسية':key==='saved'?'المحفوظات':key==='legal'?'النصوص القانونية':key==='developer'?'المطور':categoryLabel(key);let detail='';if(key==='saved')detail=saved.size+' محفوظ';else if(!['developer','home','legal'].includes(key)){const total=lessons.filter(l=>l.cat===key).length,done=lessons.filter(l=>l.cat===key&&completed.has(l.id)).length;detail=`${done} / ${total} محور مكتمل`}return `<button class="subject-card" data-subject="${key}" type="button"><span class="subject-icon">${subjectIcons[key]||'📖'}</span><span class="subject-title">${label}</span><span class="subject-count">${detail}</span></button>`}).join('');document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{const key=b.dataset.subject;if(key==='home'){ $('#subjects-dialog').close();showHome()}else if(key==='developer'){$('#subjects-dialog').close();$('#developer-dialog').showModal()}else if(key==='legal'){$('#subjects-dialog').close();openLegal()}else selectSubject(key)})}
@@ -55,6 +159,15 @@ diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/script.js ./script.js
  function selectSubject(key){filter=key;document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter===key));$('#subjects-dialog').close();$('#home-dashboard').classList.add('hidden');$('#quiz-panel').classList.add('hidden');$('#quiz-area').classList.add('hidden');$('#go-home').classList.remove('hidden');$('#materials-toolbar').classList.remove('hidden');$('#materials-layout').classList.remove('hidden');render();document.querySelector('.layout').scrollIntoView({behavior:'smooth',block:'start'})}
  function showHome(){ $('#materials-toolbar').classList.add('hidden');$('#materials-layout').classList.add('hidden');$('#home-dashboard').classList.remove('hidden');$('#quiz-panel').classList.remove('hidden');$('#quiz-area').classList.add('hidden');$('#go-home').classList.add('hidden');window.scrollTo({top:0,behavior:'smooth'}); }
  $('#go-home').onclick=showHome;
+@@ -73,7 +73,7 @@
+       `<a class="primary" href="${esc2(url)}" target="_blank" rel="noopener">فتح</a>`,
+       d.allow_download!==false&&url?`<a class="secondary" href="${esc2(url)}" download>تحميل PDF</a>`:'',
+       d.allow_download!==false&&window.DPOffline?`<button type="button" class="secondary save-offline" data-path="${esc2(d.storage_path)}" data-doc-id="${esc2(d.id)}">${offlineDocs.has(d.storage_path)?'✓ محفوظة للقراءة بدون إنترنت':'حفظ للقراءة بدون إنترنت'}</button>`:'',
+-      d.source_url?`<a class="secondary" href="${esc2(d.source_url)}" target="_blank" rel="noopener">المصدر الرسمي</a>`:''
++      /^https?:\/\//i.test(d.source_url||'')?`<a class="secondary" href="${esc2(d.source_url)}" target="_blank" rel="noopener">المصدر الرسمي</a>`:''
+     ].join('');
+     return `<section class="legal-document"><div class="card-top"><h3>${esc2(d.title)}</h3><button type="button" class="text-button fav-doc" data-doc="${esc2(d.id)}" aria-pressed="${fav}">${fav?'★ محفوظة':'☆ حفظ في المفضلة'}</button></div>${meta?`<p class="muted">${esc2(meta)}</p>`:''}<p>${esc2(d.description)}</p>${url?`<div class="legal-actions">${actions}</div><iframe title="${esc2(d.title)}" src="${esc2(url)}#toolbar=1&navpanes=0"></iframe>`:'<p>تعذر تحميل هذا الملف حالياً.</p>'}</section>`;
+   }).join('');
 @@ -102,7 +102,7 @@
  }
  window.DPApp={
@@ -92,7 +205,7 @@ diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/script.js ./script.js
    $('#exam-timer').textContent='الوقت المتبقي: '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
    if(left<=0){stopExamTimer();submitExam(true)}
  }
-diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/supabase-migration-v16-security.sql ./supabase-migration-v16-security.sql
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/supabase-migration-v16-security.sql ./supabase-migration-v16-security.sql
 --- ../Droit-public-main/supabase-migration-v16-security.sql	1970-01-01 00:00:00.000000000 +0000
 +++ ./supabase-migration-v16-security.sql	2027-01-01 08:28:39.120498148 +0000
 @@ -0,0 +1,72 @@
@@ -168,10 +281,49 @@ diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/supabase-migration-v16-
 +  end if;
 +end $do$;
 +commit;
-diff -ruN -x tests -x REPORT-v16.md ../Droit-public-main/version.js ./version.js
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/supabase-migration-v17-quiz.sql ./supabase-migration-v17-quiz.sql
+--- ../Droit-public-main/supabase-migration-v17-quiz.sql	1970-01-01 00:00:00.000000000 +0000
++++ ./supabase-migration-v17-quiz.sql	2027-01-01 08:32:07.885404939 +0000
+@@ -0,0 +1,24 @@
++-- v17: إخفاء إجابات الاختبار السريع. نفّذه مع رفع ملفات الواجهة الجديدة في الوقت نفسه.
++begin;
++revoke select on public.quiz_questions from anon, authenticated;
++grant select (id, question, options, sort_order, published, subject_key, lesson_id) on public.quiz_questions to authenticated;
++
++-- الإجابة تُكشف فقط بعد تسجيل اختيار الطالب
++create or replace function public.answer_quiz(p_quiz_id bigint, p_chosen int, p_session uuid)
++returns jsonb language plpgsql security definer set search_path = public as $$
++declare q public.quiz_questions%rowtype;
++begin
++  if not public.can_read_content() then raise exception 'not_approved' using errcode = '42501'; end if;
++  select * into q from public.quiz_questions where id = p_quiz_id and (published or public.is_admin());
++  if not found then raise exception 'quiz question not found'; end if;
++  insert into public.quiz_results (user_id, quiz_id, chosen, session_id) values (auth.uid(), p_quiz_id, p_chosen, p_session);
++  return jsonb_build_object('correct', q.correct, 'why', q.explanation);
++end $$;
++
++create or replace function public.admin_quiz_list()
++returns setof public.quiz_questions language sql stable security definer set search_path = public as $$
++  select * from public.quiz_questions where public.is_admin()
++$$;
++revoke all on function public.answer_quiz(bigint,int,uuid), public.admin_quiz_list() from public, anon;
++grant execute on function public.answer_quiz(bigint,int,uuid), public.admin_quiz_list() to authenticated;
++commit;
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/sw.js ./sw.js
+--- ../Droit-public-main/sw.js	2027-01-01 07:19:39.000000000 +0000
++++ ./sw.js	2027-01-01 08:32:09.175835039 +0000
+@@ -1,6 +1,6 @@
+ importScripts("./version.js");
+ const CACHE_NAME = "droit-public-" + APP_VERSION;
+-const APP_SHELL = ["./", "./index.html", "./privacy.html", "./terms.html", "./admin.html", "./style.css", "./script.js", "./rich.js", "./auth.js", "./offline.js", "./forum.js", "./assistant.js", "./admin.js", "./pwa-register.js", "./supabase-config.js", "./version.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
++const APP_SHELL = ["./", "./index.html", "./privacy.html", "./terms.html", "./admin.html", "./style.css", "./vendor/supabase.js", "./script.js", "./rich.js", "./auth.js", "./offline.js", "./forum.js", "./assistant.js", "./admin.js", "./pwa-register.js", "./supabase-config.js", "./version.js", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
+ 
+ // لا نستدعي skipWaiting تلقائياً: النسخة الجديدة تنتظر حتى يضغط الطالب «تحديث الآن».
+ self.addEventListener("install", (event) => { event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))); });
+diff -ruN -x tests -x vendor -x '*.patch' -x REPORT-v16.md ../Droit-public-main/version.js ./version.js
 --- ../Droit-public-main/version.js	2027-01-01 07:19:39.000000000 +0000
-+++ ./version.js	2027-01-01 08:28:39.386829760 +0000
++++ ./version.js	2027-01-01 08:32:09.176033663 +0000
 @@ -1,2 +1,2 @@
  // رقم إصدار التطبيق. تغيير الرقم يجبر عامل الخدمة على تنزيل ملفات الواجهة الجديدة.
 -const APP_VERSION = "2.1.1";
-+const APP_VERSION = "2.2.0";
++const APP_VERSION = "2.3.0";

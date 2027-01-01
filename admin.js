@@ -77,7 +77,7 @@
       sb.from('user_progress').select('user_id, done, saved, updated_at'),
       sb.from('subjects').select('*').order('sort_order'),
       sb.from('lessons').select('*').order('sort_order'),
-      sb.from('quiz_questions').select('*').order('sort_order'),
+      sb.rpc('admin_quiz_list').order('sort_order'),
       sb.from('documents').select('*').order('sort_order'),
       sb.storage.from(BUCKET).list('', { limit: 1000 }),
       sb.from('exams').select('*').order('sort_order'),
